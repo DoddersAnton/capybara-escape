@@ -120,6 +120,14 @@
   #pauseBtn:hover { background: rgba(0,0,0,0.65); }
   #pauseBtn.hidden { display: none; }
   .pause-hint { font-size: 12px; opacity: 0.8; }
+  #zoneScreen { text-align: center; background: radial-gradient(ellipse at 50% 40%, rgba(46, 24, 72, 0.96), rgba(8, 4, 18, 0.98)); transition: background 0.6s; }
+  #zoneScreen.fiery { background: radial-gradient(ellipse at 50% 85%, rgba(214, 70, 12, 0.96), rgba(44, 8, 4, 0.98) 70%); }
+  #zoneArt { font-size: 70px; letter-spacing: 8px; line-height: 1.1; }
+  #zoneScreen.shake #zoneArt { animation: zoneShake 0.12s infinite; }
+  @keyframes zoneShake { 0% { transform: translate(0, 0); } 25% { transform: translate(-7px, 3px); } 50% { transform: translate(6px, -4px); } 75% { transform: translate(-5px, -3px); } 100% { transform: translate(4px, 5px); } }
+  #zoneTitle { font-size: 28px; color: #ffb347; text-shadow: 0 0 18px rgba(255, 90, 20, 0.9); margin: 4px 0 0; min-height: 1em; }
+  #zoneText { max-width: 560px; font-size: 17px; line-height: 1.55; margin: 6px 0; }
+  #zoneDots { letter-spacing: 7px; opacity: 0.8; margin: 4px 0; }
   .gift-row { display: flex; gap: 16px; justify-content: center; align-items: stretch; flex-wrap: wrap; }
   .overlay .gift-row button.gift {
     display: flex; flex-direction: column; align-items: center; gap: 6px; width: 230px; margin: 0; padding: 14px 14px;
@@ -282,9 +290,9 @@
     <div class="credit-line">Please play to start</div>
     <div class="rotate-hint">📱 Tip: turn your phone sideways for a bigger game</div>
     <div id="continueInfo" class="credit-line hidden"></div>
-    <p>Guide the capybara through seven levels: sneak out of the <b>zoo</b>,
+    <p>Guide the capybara through eight levels in two zones: sneak out of the <b>zoo</b>,
     dash across a busy <b>road</b>, cross a quiet <b>field</b>, climb a
-    snowy <b>mountain</b>, duel <b>Darth Vader</b> for the escape pod, dodge asteroids and alien patrols in <b>deep space</b>, and finish at a <b>victory party</b>.
+    snowy <b>mountain</b>, duel <b>Darth Vader</b> for the escape pod, dodge asteroids and alien patrols in <b>deep space</b>, and celebrate at a <b>victory party</b> — until a broken time machine strands you in the <b>Fiery Age</b> (Zone 2).
     Move with <b>WASD</b> or <b>Arrow Keys</b> — on a phone or tablet, use the
     on-screen controls at the bottom (you can hide them).
     Duck into bushes, tall grass or snowdrifts to hide — they
@@ -324,7 +332,7 @@
 
   <div id="leaderboardScreen" class="overlay hidden">
     <h1>🏆 Leaderboard</h1>
-    <p>Fastest escapes through all seven levels.</p>
+    <p>Fastest escapes through all eight levels.</p>
     <div id="leaderboardBoard"></div>
     <div id="leaderboardNote" class="lb-note"></div>
     <button id="leaderboardBackBtn">Back</button>
@@ -337,6 +345,17 @@
     <p id="introSword" class="hidden"></p>
     <p id="introFriends"></p>
     <button id="introContinueBtn">Continue</button>
+  </div>
+
+  <div id="zoneScreen" class="overlay hidden">
+    <div id="zoneArt"></div>
+    <h2 id="zoneTitle"></h2>
+    <p id="zoneText"></p>
+    <div id="zoneDots"></div>
+    <div class="btn-row">
+      <button id="zoneNextBtn">Next ▶</button>
+      <button id="zoneSkipBtn" class="secondary">Skip</button>
+    </div>
   </div>
 
   <div id="giftScreen" class="overlay hidden">
@@ -381,10 +400,10 @@
 
   <div id="winScreen" class="overlay hidden">
     <h1>🎉 Freedom!</h1>
-    <p>You defeated Darth Vader, blasted off in the escape pod, slipped through the
-    asteroid field and the alien patrols and came out the other side — far from the
-    zoo, the road, the field, the mountain, and every last person, reindeer,
-    Sith Lord and alien chasing you. Then the capybaras threw a party.
+    <p>You crossed the first stretch of the Fiery Age: past the lava, through the meteors
+    and out from under the raptors' noses, all the way to the time machine. It's still
+    sparking and broken, so the rest of Zone 2 will have to wait — but the capybaras
+    made it this far, from the zoo to the stars, a victory party and back through time.
     Total time: <span id="winTime">0</span> seconds.</p>
     <p id="winFriends"></p>
     <div id="scoreEntry">
@@ -512,6 +531,11 @@ function sfxReindeerSnort() {                  // a sharp, snorting huff with a 
   tone(105, 0.22, {type:'sawtooth', vol:0.11, sweepTo:75});
   noiseBurst(0.12, 0.1, 0.18);
 }
+function sfxRaptor() {                         // a rasping, rising screech
+  tone(700, 0.28, {type:'sawtooth', vol:0.12, sweepTo:1700});
+  tone(1100, 0.2, {type:'square', vol:0.06, delay:0.12, sweepTo:420});
+  noiseBurst(0.12, 0.08, 0.05);
+}
 function sfxAlienChirp() {                     // a warbling, rising chirp
   tone(500, 0.09, {type:'sine', vol:0.14, sweepTo:1300});
   tone(900, 0.09, {type:'triangle', vol:0.12, delay:0.08, sweepTo:520});
@@ -523,6 +547,7 @@ const SPOT_SOUNDS = {
   cow: { play: () => sfxMoo(), cooldown: 4 },
   reindeer: { play: () => sfxReindeerSnort(), cooldown: 3 },
   alien: { play: () => sfxAlienChirp(), cooldown: 2.5 },
+  raptor: { play: () => sfxRaptor(), cooldown: 2 },
 };
 function sfxSpeedPickup() {
   tone(700, 0.08, {type:'square', vol:0.16, sweepTo:1100});
@@ -864,6 +889,8 @@ const level5 = {
 // The aliens patrol the safe strips between the lanes with a cone of vision, like the people did. Purple nebula
 // clouds hide you from them.
 const ROCK_COLORS = ['#7a6f63', '#6b6a72', '#85766a', '#5f5a56'];
+const METEOR_COLORS = ['#5a3a2a', '#4a3028', '#6a4030'];
+function isRockKind(k) { return k === 'asteroid' || k === 'meteor'; }
 function makeAsteroids(lanes) {
   const rocks = [];
   let n = 0;
@@ -872,7 +899,7 @@ function makeAsteroids(lanes) {
     for (let i = 0; i < count; i++) {
       const size = l.sizes[(i + n) % l.sizes.length], x = ((l.offset + i * gap) % span) - 80;
       rocks.push({ x, y: l.y - size / 2, w: size, h: size, dir: l.dir, speed: l.speed, startX: x, laneY: l.y - size / 2,
-                   kind: 'asteroid', color: ROCK_COLORS[(n * 3 + i) % ROCK_COLORS.length], spin: l.dir * (0.5 + (n % 3) * 0.35), seed: n * 7 + i });
+                   kind: l.kind || 'asteroid', color: (l.kind === 'meteor' ? METEOR_COLORS : ROCK_COLORS)[(n * 3 + i) % (l.kind === 'meteor' ? METEOR_COLORS : ROCK_COLORS).length], spin: l.dir * (0.5 + (n % 3) * 0.35), seed: n * 7 + i });
       n++;
     }
   });
@@ -927,10 +954,10 @@ const level6 = {
 const PARTY_FLOOR = { x: 330, y: 230, w: 300, h: 200, tile: 50, cx: 480, cy: 330 };
 const level7 = {
   name: 'Level 7 — The Celebration',
-  tip: "You did it — the escape is over and the party has begun! Every baby capybara you rescued is dancing under the disco ball with the grown-ups, and there are fireworks and confetti overhead. Nothing here is out to get you. Twirl on the dance floor (E) if you like, then walk through the balloon arch to finish.",
+  tip: "You did it — the escape is over and the party has begun! Every baby capybara you rescued is dancing under the disco ball with the grown-ups, and there are fireworks and confetti overhead. Nothing here is out to get you. Twirl on the dance floor (E) if you like, then walk through the balloon arch for your next adventure.",
   theme: 'party',
   difficulty: { speed: 1, vision: 1, fill: 1, decay: 0.6 },
-  exitLabel: 'THE END',
+  exitLabel: 'NEXT ADVENTURE',
   playerStart: {x:468, y:575},
   obstacles: [
     ...borderWalls(GATE_X, GATE_W, 'fence'),
@@ -953,7 +980,55 @@ const level7 = {
   ],
 };
 
-const levels = [level1, level2, level3, level4, level5, level6, level7];
+/* ---------- Zone 2, Level 8: The Fiery Age ---------- */
+
+// The time machine broke at the party and flung everyone millions of years into the past. This is the Fiery Age:
+// ash and basalt, rivers of lava, ferns to hide in, flaming meteors streaking across the plain and hungry raptors
+// patrolling between them. The broken time machine, sparking at the far end, is the way on.
+const ZONE2_PANELS = [
+  { art: '🎉⏳', title: '', text: "The party is in full swing: capybaras dancing, fireworks booming, confetti everywhere. Then the old time machine in the corner starts to rattle..." },
+  { art: '💥⚡🔧', title: '', shake: true, text: "BANG! Sparks fly, the machine lurches, and a blinding white light swallows the whole party. When it fades, the music is gone — and so is the party." },
+  { art: '🌋🦖🔥', title: 'ZONE 2 · THE FIERY AGE', fiery: true, text: "You've been flung millions of years into the past. Volcanoes rumble, rivers of lava glow, flaming meteors fall from the sky and the dinosaurs are hungry. The time machine is broken, and you're stuck here until you can reach it. Find a way through!" },
+];
+const level8 = {
+  name: 'Level 8 — The Fiery Age (Zone 2)',
+  tip: "Your time machine broke and you're stuck in the Fiery Age. Lava is impassable, flaming meteors streak across the plain (smash them with your lightsaber — 10 health, 2 damage a hit — or hold B to block one from any direction), and raptors hunt in the gaps between. Hide in the ferns to break their line of sight. Raptors have 6 health and your lightsaber does 1 damage a hit. Reach the sparking time machine!",
+  theme: 'fiery',
+  zoneIntro: ZONE2_PANELS,
+  difficulty: { speed: 1.1, vision: 1.05, fill: 0.9, decay: 0.8 },
+  exitLabel: 'TIME MACHINE',
+  playerStart: {x:468, y:575},
+  obstacles: [
+    ...borderWalls(GATE_X, GATE_W, 'wall', '#4a2a20'),
+    {x:300, y:392, w:120, h:52, type:'lava'}, {x:640, y:396, w:130, h:52, type:'lava'},
+    {x:170, y:236, w:150, h:56, type:'lava'}, {x:650, y:240, w:140, h:50, type:'lava'},
+    {x:300, y:150, w:60, h:44, type:'rock'}, {x:560, y:152, w:64, h:46, type:'rock'},
+  ],
+  bushes: [
+    {x:80, y:572, w:84, h:42, style:'fern'}, {x:780, y:572, w:84, h:42, style:'fern'},
+    {x:420, y:246, w:84, h:42, style:'fern'}, {x:840, y:262, w:70, h:42, style:'fern'},
+    {x:200, y:56, w:84, h:42, style:'fern'}, {x:830, y:58, w:74, h:42, style:'fern'},
+  ],
+  decor: [],
+  hazardDefs: [
+    { type:'raptor', look:'orange', mode:'cone', pts:[{x:60,y:448},{x:270,y:448}], speed:100, visionRange:170, visionHalfAngle:30*DEG, fillTime:0.8, w:34, h:22 },
+    { type:'raptor', look:'green',  mode:'cone', pts:[{x:700,y:450},{x:900,y:450}], speed:105, visionRange:170, visionHalfAngle:30*DEG, fillTime:0.8, w:34, h:22 },
+    { type:'raptor', look:'green',  mode:'cone', pts:[{x:60,y:312},{x:420,y:312}], speed:110, visionRange:175, visionHalfAngle:30*DEG, fillTime:0.8, w:34, h:22 },
+    { type:'raptor', look:'orange', mode:'cone', pts:[{x:560,y:310},{x:900,y:310}], speed:105, visionRange:175, visionHalfAngle:30*DEG, fillTime:0.8, w:34, h:22 },
+    { type:'raptor', look:'orange', mode:'cone', pts:[{x:60,y:104},{x:300,y:104}], speed:115, visionRange:180, visionHalfAngle:30*DEG, fillTime:0.8, w:34, h:22 },
+    { type:'raptor', look:'green',  mode:'cone', pts:[{x:650,y:106},{x:900,y:106}], speed:115, visionRange:180, visionHalfAngle:30*DEG, fillTime:0.8, w:34, h:22 },
+  ],
+  vehicleDefs: makeAsteroids([
+    {y:526, dir:1,  speed:105, offset:40,  kind:'meteor', sizes:[40, 46, 36]},
+    {y:352, dir:-1, speed:92,  offset:240, kind:'meteor', sizes:[44, 38, 48]},
+    {y:196, dir:1,  speed:118, offset:120, kind:'meteor', sizes:[38, 46, 40]},
+  ]),
+  pickups: [{x:470, y:416, w:26, h:26, kind:'speed'}],
+  friends: [],
+  exitGate: EXIT,
+};
+
+const levels = [level1, level2, level3, level4, level5, level6, level7, level8];
 
 /* ---------- Runtime state ---------- */
 
@@ -995,6 +1070,7 @@ window.addEventListener('keydown', e => {
     else if (state === 'levelIntro') { sfxClick(); continueFromIntro(); }
     else if (state === 'caught') { sfxClick(); retryLevel(); }
     else if (state === 'gameover') { sfxClick(); startOver(); }
+    else if (state === 'zoneIntro') zoneNext();
     else if (state === 'paused') { sfxClick(); resumeGame(); }
     if (!wasPlaying) keys[' '] = false;   // the Space that just closed a screen shouldn't also swing
   }
@@ -1028,7 +1104,7 @@ function normAngle(a) {
 
 /* ---------- Game state ---------- */
 
-let state = 'credits'; // credits | gift | leaderboard | levelIntro | playing | caught | gameover | won
+let state = 'credits'; // credits | gift | zoneIntro | leaderboard | levelIntro | playing | caught | gameover | won
 let elapsed = 0;
 let stepTimer = 0;
 let beepTimer = 0;
@@ -1083,7 +1159,7 @@ function updateWaterfallSound(dt) {
 // seconds it takes suspicion to drain from full to empty (higher = they stay suspicious longer).
 // What the lightsaber can defeat: their health, and how much damage each hit does to them.
 // Dogs and cows can't be hurt.
-const SABER_TARGETS = { human: { hp: 6, damage: 1 }, reindeer: { hp: 4, damage: 2 }, alien: { hp: 5, damage: 1 }, trooper: { hp: 8, damage: 2 } };
+const SABER_TARGETS = { human: { hp: 6, damage: 1 }, reindeer: { hp: 4, damage: 2 }, alien: { hp: 5, damage: 1 }, trooper: { hp: 8, damage: 2 }, raptor: { hp: 6, damage: 1 } };
 const SABER_REACH = 54;                 // px from the capybara's centre to the person's centre
 // Leave a level having rescued every baby capybara in it and you carry the legendary sword through the next one.
 const LEGEND_DAMAGE = 2;                // it hits this many times as hard...
@@ -1435,15 +1511,15 @@ function breakGuard() {
 // Can the raised saber stop this car? Only if it's in front of the capybara.
 function canBlockCar(v) {
   if (!player.blocking) return false;
-  if (v.kind === 'asteroid') return true;                    // the saber's spin-guard stops asteroids from any direction
+  if (isRockKind(v.kind)) return true;                    // the saber's spin-guard stops asteroids from any direction
   const pc = center(player), vc = center(v);
   return Math.abs(normAngle(Math.atan2(vc.y - pc.y, vc.x - pc.x) - player.facing)) <= BLOCK_ARC;
 }
 
 // The car bounces off the saber: it's thrown back, crawls for a moment, and takes damage. You lose some guard.
 function deflectCar(v) {
-  const pc = center(player), vc = center(v), aim = v.kind === 'asteroid' ? Math.atan2(vc.y - pc.y, vc.x - pc.x) : player.facing;
-  v.x += (v.kind === 'asteroid' ? (vc.x >= pc.x ? 1 : -1) : -v.dir) * CAR_KNOCKBACK;   // cars are thrown back the way they came; asteroids are batted away from you
+  const pc = center(player), vc = center(v), aim = isRockKind(v.kind) ? Math.atan2(vc.y - pc.y, vc.x - pc.x) : player.facing;
+  v.x += (isRockKind(v.kind) ? (vc.x >= pc.x ? 1 : -1) : -v.dir) * CAR_KNOCKBACK;   // cars are thrown back the way they came; asteroids are batted away from you
   v.stun = CAR_STUN;
   v.hp -= BLOCK_CAR_DAMAGE + damageBonus();
   v.hitFlash = 0.15;
@@ -1762,7 +1838,7 @@ function spawnSparks(x, y) {
 function breakCar(v) {
   const cx = v.x + v.w / 2, cy = v.y + v.h / 2;
   debris.push({ kind: 'flash', x: cx, y: cy, vx: 0, vy: 0, t: 0, life: 0.3, size: 26 });
-  const colors = v.kind === 'asteroid' ? [v.color, shadeColor(v.color, -0.3), '#3a3530', '#8a8076', '#2a2622']
+  const colors = isRockKind(v.kind) ? [v.color, shadeColor(v.color, -0.3), '#3a3530', '#8a8076', '#2a2622']
                                        : [v.color || '#c94a3a', shadeColor(v.color || '#c94a3a', -0.3), '#222222', '#9ed6f0', '#555555'];
   for (let i = 0; i < 18; i++) {
     const a = Math.random() * Math.PI * 2, s = 70 + Math.random() * 170;
@@ -2223,7 +2299,7 @@ function drawFollowers() {
     }
     ctx.save();
     if (hiddenNow) ctx.globalAlpha = 0.55;
-    drawBabyCapybara(dx, dy, face, t, stepping ? Math.abs(Math.sin(t * 12)) * 1.6 : Math.pow(Math.max(0, Math.sin(t * 2.6)), 8) * 3, stepping ? 0 : Math.sin(t * 5) * 0.4, stepping ? Math.sin(t * 12) * 2.4 : 0);
+    drawBabyCapybara(dx, dy, face, t, stepping ? Math.abs(Math.sin(t * 12)) * 1.6 : Math.pow(Math.max(0, Math.sin(t * 2.6)), 8) * 3, stepping ? 0 : Math.sin(t * 5) * 0.4, stepping ? Math.sin(t * 12) * 2.4 : 0, currentLevel.theme === 'party' ? (k * 47) % 360 : undefined);
     ctx.restore();
   });
 }
@@ -2238,7 +2314,7 @@ function drawHeart(x, y, s) {
 
 // A baby capybara: the same barrel-bodied, blocky-headed shape as the adult (see drawCapybara), scaled down with
 // baby proportions — a bigger head and eyes, a shorter snout, and softer, fluffier fur.
-function drawBabyCapybara(cx, cy, face, t, hop, bob, walk) {
+function drawBabyCapybara(cx, cy, face, t, hop, bob, walk, hatHue) {
   walk = walk || 0;
   ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.beginPath(); ctx.ellipse(cx, cy + 3, 11 - hop * 0.6, 7 - hop * 0.3, 0, 0, Math.PI * 2); ctx.fill();
@@ -2308,6 +2384,14 @@ function drawBabyCapybara(cx, cy, face, t, hop, bob, walk) {
     ctx.beginPath(); ctx.moveTo(16.4, s * 2.6); ctx.lineTo(19.8, s * 4.8); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(16.7, s * 1.6); ctx.lineTo(20.2, s * 2.6); ctx.stroke();
   });
+
+  if (hatHue !== undefined) {                                                       // a party hat on the crown of the head, seen from above
+    const hat = ctx.createRadialGradient(5.8, -1, 0.5, 6.5, 0, 5);
+    hat.addColorStop(0, 'hsl(' + hatHue + ',95%,72%)'); hat.addColorStop(1, 'hsl(' + hatHue + ',85%,42%)');
+    ctx.fillStyle = hat; ctx.beginPath(); ctx.arc(6.5, 0, 4.6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(6.5, 0, 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(6.5, 0, 1.7, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -2396,7 +2480,7 @@ function updateVehicles(dt) {
     if (canBlockCar(v)) deflectCar(v);
     else runOver = v;
   });
-  if (runOver) triggerCaught(runOver.kind === 'asteroid' ? 'An asteroid smashed into you!' : 'A car nearly ran you over!');
+  if (runOver) triggerCaught(runOver.kind === 'meteor' ? 'A fireball smashed into you!' : runOver.kind === 'asteroid' ? 'An asteroid smashed into you!' : 'A car nearly ran you over!');
 }
 
 function canDetect(h) {
@@ -2421,6 +2505,7 @@ const CATCH_MESSAGES = {
   cow: 'A startled cow gave away your position!',
   reindeer: 'A reindeer spotted you and stamped the alarm!',
   alien: 'An alien spotted you and beamed you aboard its ship!',
+  raptor: 'A raptor spotted you and pounced!',
 };
 
 function updateSuspicion(dt) {
@@ -2456,8 +2541,9 @@ function checkWin() {
     }
     if (currentLevelIndex < levels.length - 1) {
       sfxLevelComplete();
-      const ids = levelBabyIds(currentLevelIndex);
-      showLevelIntro(currentLevelIndex + 1, ids.length > 0 && ids.every(id => friendsFound.has(id)));
+      const ids = levelBabyIds(currentLevelIndex), earned = ids.length > 0 && ids.every(id => friendsFound.has(id)), next = currentLevelIndex + 1;
+      if (levels[next].zoneIntro) startZoneIntro(levels[next].zoneIntro, () => showLevelIntro(next, earned));      // a new zone starts with its story
+      else showLevelIntro(next, earned);
     } else {
       sfxWin();
       state = 'won';
@@ -3238,6 +3324,7 @@ function drawObstacle(o) {
     ctx.restore();
     return;
   }
+  if (o.type === 'lava') { drawLava(o); return; }
   if (o.type === 'table') { drawTable(o); return; }
   if (o.type === 'speaker') { drawSpeaker(o); return; }
   if (o.type === 'forcefield') { drawForcefield(o); return; }
@@ -3488,7 +3575,7 @@ function paintSnowdrift(g, b, variant) {
 
 function drawBush(b) {
   const hash = Math.abs(Math.round(b.x * 7 + b.y * 13)), variant = hash % 3;
-  const paint = b.style === 'grass' ? paintTallGrass : b.style === 'snow' ? paintSnowdrift : b.style === 'nebula' ? paintNebula : paintLeafyBush;
+  const paint = b.style === 'grass' ? paintTallGrass : b.style === 'snow' ? paintSnowdrift : b.style === 'nebula' ? paintNebula : b.style === 'fern' ? paintFern : paintLeafyBush;
   const spr = cachedSprite('hide' + b.style + b.w + 'x' + b.h + 'v' + variant + '_' + hash, b.w + BUSH_PAD * 2, b.h + BUSH_PAD * 2, g => paint(g, b, variant));
   ctx.save();
   if (b.style === 'grass') {                                                        // tall grass sways in the breeze
@@ -3965,6 +4052,7 @@ function drawHazardBody(h) {
   if (h.type === 'reindeer') { drawReindeer(h); return; }
   if (h.type === 'alien') { drawAlien(h); return; }
   if (h.type === 'trooper') { drawTrooper(h); return; }
+  if (h.type === 'raptor') { drawRaptor(h); return; }
 }
 
 function drawHpPips(h) {
@@ -4028,7 +4116,8 @@ function shadeColor(hex, amt) {
 // Seen from above, drawn facing right and mirrored for cars driving left.
 function drawVehicle(v) {
   if (v.dead) return;                  // smashed cars are gone; see breakCar for the wreckage
-  if (v.kind === 'asteroid') { drawAsteroid(v); return; }
+  if (v.kind === 'meteor') { drawMeteor(v); return; }
+  if (isRockKind(v.kind)) { drawAsteroid(v); return; }
   const col = v.color || '#c94a3a', kind = v.kind || 'sedan';
   const glass = '#25364a', glassShine = 'rgba(190,225,250,0.35)';
   ctx.save();
@@ -4841,22 +4930,13 @@ function drawPartyFloor() {                                                     
     ctx.fillRect(f.x + c * f.tile + 1, f.y + r * f.tile + 1, f.tile - 2, f.tile - 2);
   }
 }
-function drawPartyHat(x, y, hue, s = 1) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = 'hsl(' + hue + ',90%,55%)'; ctx.beginPath(); ctx.moveTo(-5, 4); ctx.lineTo(5, 4); ctx.lineTo(0, -10); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-3.4, 0); ctx.lineTo(3.4, 0); ctx.stroke();
-  ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(0, -10.5, 2.2, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
 function drawPartyCrowd() {                                                                          // dancing grown-ups, and party hats on your babies
   (currentLevel.dancers || []).forEach(d => {
     const t = animTime + d.ph, hop = Math.abs(Math.sin(t * 4)) * 3.5, face = -Math.PI / 2 + Math.sin(t * 2) * 0.9;
     ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1.5, 1.5);
-    drawBabyCapybara(0, 0, face, t, hop, Math.sin(t * 8) * 0.5, Math.sin(t * 8) * 2);
+    drawBabyCapybara(0, 0, face, t, hop, Math.sin(t * 8) * 0.5, Math.sin(t * 8) * 2, d.hue);
     ctx.restore();
-    drawPartyHat(d.x, d.y - 21 - hop * 1.5, d.hue, 1.2);
   });
-  followers.forEach((f, k) => drawPartyHat(f.x, f.y - 14 - Math.abs(Math.sin(animTime * 5 + f.ph)) * 2, (k * 47) % 360));
 }
 function drawPartyAbove() {                                                                          // light and decoration over everything on the ground
   const f = PARTY_FLOOR, beat = partyPulse();
@@ -4963,7 +5043,184 @@ function updateParty(dt) {
   }
 }
 
-const GROUND_PAINTERS = { zoo: paintGroundZoo, field: paintGroundField, road: paintGroundRoad, mountain: paintGroundMountain, vader: paintGroundVader, space: paintGroundSpace, party: paintGroundParty };
+/* ---------- The Fiery Age: ground, gate, lava, ferns, raptors, meteors, embers and the zone intro ---------- */
+
+function paintGroundFiery(g, rnd) {
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#2a1612'); bg.addColorStop(0.5, '#33201a'); bg.addColorStop(1, '#241310');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 90; i++) {                                                                  // ash drifts and scorched patches
+    const x = rnd() * W, y = rnd() * H, r = 20 + rnd() * 60, gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, rnd() < 0.5 ? 'rgba(90,80,76,0.22)' : 'rgba(10,6,4,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 700; i++) { g.fillStyle = 'rgba(' + (rnd() < 0.5 ? '70,52,44' : '16,10,8') + ',0.5)'; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 3, 1 + rnd() * 2); }
+  g.save(); g.lineCap = 'round';                                                                  // glowing cracks in the rock
+  for (let i = 0; i < 34; i++) {
+    let x = rnd() * W, y = rnd() * H;
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 6; k++) { x += (rnd() - 0.5) * 60; y += (rnd() - 0.5) * 60; g.lineTo(x, y); }
+    g.strokeStyle = 'rgba(255,90,20,0.25)'; g.lineWidth = 6; g.stroke();
+    g.strokeStyle = 'rgba(255,170,60,0.75)'; g.lineWidth = 1.3; g.stroke();
+  }
+  g.restore();
+  const glow = g.createRadialGradient(W / 2, -40, 40, W / 2, -40, 520);                           // the volcano's glow from the far end
+  glow.addColorStop(0, 'rgba(255,90,20,0.28)'); glow.addColorStop(1, 'rgba(255,90,20,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 12; i++) {                                                                  // old bones and prints
+    g.save(); g.translate(rnd() * W, rnd() * H); g.rotate(rnd() * 6.28);
+    g.fillStyle = 'rgba(214,200,170,0.5)'; g.fillRect(-7, -1.3, 14, 2.6); g.beginPath(); g.arc(-7, 0, 2.4, 0, 6.3); g.arc(7, 0, 2.4, 0, 6.3); g.fill(); g.restore();
+  }
+}
+
+function paintTimeMachineGate(g) {                                                                // a stone arch around a wrecked, sparking time machine
+  g.translate(GATE_PAD_X, GATE_PAD_TOP);
+  const w = GATE_W, cx = w / 2;
+  [8, w - 26].forEach(px => {
+    const m = g.createLinearGradient(px, 0, px + 18, 0); m.addColorStop(0, '#6a5448'); m.addColorStop(1, '#2e2018');
+    g.fillStyle = m; g.fillRect(px, 0, 18, 58); g.strokeStyle = 'rgba(0,0,0,0.5)'; g.strokeRect(px, 0, 18, 58);
+    g.fillStyle = 'rgba(255,120,40,0.5)'; for (let y = 8; y < 54; y += 12) g.fillRect(px + 7, y, 4, 5);
+  });
+  g.fillStyle = '#3a2a22'; g.fillRect(8, 0, w - 16, 10); g.strokeStyle = 'rgba(0,0,0,0.5)'; g.strokeRect(8, 0, w - 16, 10);
+  const rim = g.createRadialGradient(cx, 36, 10, cx, 36, 40);                                      // the machine's ring, dented and dark
+  rim.addColorStop(0, '#1a1410'); rim.addColorStop(0.6, '#3a4a58'); rim.addColorStop(1, '#2a3038');
+  g.fillStyle = rim; g.beginPath(); g.ellipse(cx, 36, 58, 25, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#0c0a0a'; g.beginPath(); g.ellipse(cx, 36, 44, 17, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#8a97a6'; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, 36, 58, 25, 0, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = '#b8c4d0'; g.lineWidth = 1; [-38, -14, 12, 36].forEach(dx => { g.beginPath(); g.moveTo(cx + dx, 22); g.lineTo(cx + dx + 5, 48); g.stroke(); });   // cracks
+}
+
+function drawLava(o) {
+  const t = animTime;
+  ctx.save();
+  ctx.shadowColor = 'rgba(255,90,20,0.9)'; ctx.shadowBlur = 22;
+  ctx.fillStyle = '#1a0e0a'; roundedRectPath(o.x - 5, o.y - 5, o.w + 10, o.h + 10, 14); ctx.fill();    // crust
+  ctx.restore();
+  ctx.save();
+  roundedRectPath(o.x, o.y, o.w, o.h, 11); ctx.clip();
+  const gr = ctx.createLinearGradient(o.x, o.y, o.x + o.w, o.y + o.h);
+  gr.addColorStop(0, '#ff9a1a'); gr.addColorStop(0.5, '#ff5a0a'); gr.addColorStop(1, '#d62e05');
+  ctx.fillStyle = gr; ctx.fillRect(o.x, o.y, o.w, o.h);
+  for (let i = 0; i < 9; i++) {                                                                      // slow, bright currents
+    const u = (t * 0.25 + i / 9) % 1, x = o.x + ((i * 53 + u * o.w * 1.4) % (o.w + 40)) - 20, y = o.y + 8 + (i * 17) % (o.h - 16);
+    const bl = ctx.createRadialGradient(x, y, 0, x, y, 20); bl.addColorStop(0, 'rgba(255,230,120,0.7)'); bl.addColorStop(1, 'rgba(255,230,120,0)');
+    ctx.fillStyle = bl; ctx.beginPath(); ctx.ellipse(x, y, 26, 9, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(40,12,4,0.55)';                                                              // dark skin of cooling rock
+  for (let i = 0; i < 6; i++) { const x = o.x + (i * 41 + Math.sin(t * 0.5 + i) * 6) % o.w, y = o.y + (i * 23) % o.h; ctx.beginPath(); ctx.ellipse(x, y, 12, 5, i, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+  for (let i = 0; i < 4; i++) {                                                                      // bubbles bursting
+    const ph = (t * 0.8 + i * 0.37 + o.x * 0.01) % 1, bx = o.x + 14 + ((i * 47 + o.x) % (o.w - 28)), by = o.y + 10 + ((i * 31) % (o.h - 20));
+    ctx.strokeStyle = 'rgba(255,230,140,' + (0.8 * (1 - ph)).toFixed(2) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(bx, by, 2 + ph * 6, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+
+function paintFern(g, b, variant) {                                                                   // a clump of big prehistoric fronds to hide in
+  const rnd = makeRng(Math.round(b.x * 13 + b.y * 7) + variant * 101), cx = BUSH_PAD + b.w / 2, cy = BUSH_PAD + b.h / 2;
+  const pal = [['#2f7a2f', '#6fc04a'], ['#256a3a', '#58b070'], ['#3a7a22', '#8ad050']][variant % 3];
+  g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(cx + 3, cy + b.h * 0.2, b.w / 2, b.h / 2.4, 0, 0, Math.PI * 2); g.fill();
+  for (let f = 0; f < 11; f++) {
+    const a = f / 11 * Math.PI * 2 + rnd() * 0.4, len = (b.w * 0.42) * (0.7 + rnd() * 0.4), ex = Math.cos(a) * len, ey = Math.sin(a) * len * (b.h / b.w) * 1.1;
+    g.strokeStyle = pal[0]; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(cx + ex * 0.5 + rnd() * 6, cy + ey * 0.5 - 6, cx + ex, cy + ey); g.stroke();
+    for (let k = 1; k <= 7; k++) {                                                                    // leaflets down each frond
+      const u = k / 8, px = cx + ex * u, py = cy + ey * u - 6 * Math.sin(u * Math.PI), nx = -Math.sin(a), ny = Math.cos(a), l = 7 * (1 - u * 0.5);
+      g.strokeStyle = k % 2 ? pal[0] : pal[1]; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(px, py); g.lineTo(px + nx * l, py + ny * l * 0.8); g.moveTo(px, py); g.lineTo(px - nx * l, py - ny * l * 0.8); g.stroke();
+    }
+  }
+}
+
+// A raptor seen from above: a long body and a stiff tail, a snouted head with a yellow eye, small clawed arms and
+// quick feet. Its jaws open when it has spotted you.
+function drawRaptor(h) {
+  const cx = h.x + h.w / 2, cy = h.y + h.h / 2, orange = h.look === 'orange';
+  const skin = orange ? '#d9742a' : '#6b9a3a', dark = orange ? '#7a3a10' : '#365a1c', belly = orange ? '#f2c98a' : '#d3e394';
+  const run = h.wmode === 'walk' ? Math.sin(animTime * 12 + h.pts[0].x * 0.01) : 0, alert = !!h.alert && !h.dead;
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(h.angle); ctx.scale(1.12, 1.12);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(-2, 1, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
+  const sway = Math.sin(animTime * 4 + h.pts[0].y * 0.01) * 3;
+  ctx.fillStyle = skin; ctx.beginPath(); ctx.moveTo(-9, -4.5); ctx.quadraticCurveTo(-22, -3 + sway, -34, sway * 1.4); ctx.quadraticCurveTo(-22, 3 + sway, -9, 4.5); ctx.closePath(); ctx.fill();   // tail
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.fillStyle = dark; [[-14, 0.6], [-21, 0.45], [-28, 0.3]].forEach(([x, k]) => ctx.fillRect(x, -4.5 * k + sway * (-x / 34), 2.4, 9 * k));
+  ctx.fillStyle = dark; [[-2, -7, run], [-2, 7, -run]].forEach(([fx, fy, o]) => {                  // legs and feet
+    ctx.beginPath(); ctx.ellipse(fx + o * 5, fy, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#e8e0cc'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(fx + o * 5 + 6, fy - 1.5); ctx.lineTo(fx + o * 5 + 9, fy - 2); ctx.moveTo(fx + o * 5 + 6, fy + 1.5); ctx.lineTo(fx + o * 5 + 9, fy + 2); ctx.stroke();
+  });
+  const body = ctx.createLinearGradient(0, -7, 0, 7); body.addColorStop(0, shadeColor(skin, 0.25)); body.addColorStop(0.55, skin); body.addColorStop(1, shadeColor(skin, -0.3));
+  ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(0, 0, 12, 6.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 0.9; ctx.stroke();
+  ctx.strokeStyle = dark; ctx.lineWidth = 1.6; [-5, -1, 3].forEach(x => { ctx.beginPath(); ctx.moveTo(x, -5.6); ctx.quadraticCurveTo(x + 1.5, 0, x, 5.6); ctx.stroke(); });
+  ctx.strokeStyle = skin; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; [-1, 1].forEach(s => { ctx.beginPath(); ctx.moveTo(8, s * 5); ctx.lineTo(13, s * 7.5); ctx.stroke(); ctx.strokeStyle = '#e8e0cc'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(13, s * 7.5); ctx.lineTo(15.5, s * 8.6); ctx.stroke(); ctx.strokeStyle = skin; ctx.lineWidth = 1.8; });
+  ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(14, 0, 6.2, 4.3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();                       // head
+  ctx.beginPath(); ctx.moveTo(17, -2.8); ctx.lineTo(25, -1.6); ctx.lineTo(25, 1.6); ctx.lineTo(17, 2.8); ctx.closePath(); ctx.fill(); ctx.stroke();      // snout
+  ctx.fillStyle = belly; ctx.beginPath(); ctx.ellipse(8, 0, 5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+  if (alert) { ctx.fillStyle = '#5a0a0a'; ctx.beginPath(); ctx.moveTo(18, -1.6); ctx.lineTo(25.4, -3.4); ctx.lineTo(25.4, 3.4); ctx.lineTo(18, 1.6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; for (let i = 0; i < 4; i++) { ctx.fillRect(19 + i * 1.8, -3 + i * 0.1, 0.9, 1.4); ctx.fillRect(19 + i * 1.8, 1.6, 0.9, 1.4); } }
+  [-1, 1].forEach(s => { ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.arc(15, s * 3, 1.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(15.4, s * 3, 0.5, 1.2, 0, 0, Math.PI * 2); ctx.fill(); });
+  ctx.restore();
+  if (alert) {
+    const bx = h.x + h.w / 2 + 14, by = h.y + 2 + Math.sin(animTime * 10) * 1.2;
+    ctx.font = 'bold 15px Segoe UI'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(90,0,0,0.9)'; ctx.strokeText('!', bx, by); ctx.fillStyle = '#ffdd44'; ctx.fillText('!', bx, by);
+  }
+}
+
+function drawMeteor(v) {                                                                              // an asteroid on fire, with a long burning tail
+  const cx = v.x + v.w / 2, cy = v.y + v.h / 2, len = 70 + v.w * 0.8, dir = v.dir;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const tail = ctx.createLinearGradient(cx, 0, cx - dir * len, 0);
+  tail.addColorStop(0, 'rgba(255,170,40,0.75)'); tail.addColorStop(0.5, 'rgba(255,80,10,0.35)'); tail.addColorStop(1, 'rgba(255,40,0,0)');
+  ctx.fillStyle = tail; ctx.beginPath(); ctx.moveTo(cx, cy - v.h * 0.5); ctx.lineTo(cx - dir * len, cy - v.h * 0.18 + Math.sin(animTime * 20 + v.seed) * 3); ctx.lineTo(cx - dir * len, cy + v.h * 0.18); ctx.lineTo(cx, cy + v.h * 0.5); ctx.closePath(); ctx.fill();
+  const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, v.w * 0.95); glow.addColorStop(0, 'rgba(255,200,80,0.6)'); glow.addColorStop(1, 'rgba(255,90,10,0)');
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, v.w * 0.95, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  drawAsteroid(v);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = 'rgba(255,150,40,0.8)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(cx, cy, v.w * 0.5, dir > 0 ? -1 : Math.PI - 1, dir > 0 ? 1 : Math.PI + 1); ctx.stroke();
+  ctx.restore();
+}
+
+function drawEmbers() {                                                                               // sparks and ash rising past the screen
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 90; i++) {
+    const sp = 22 + (i * 29) % 48, x = (((i * 83.7) % W) + Math.sin(animTime * 0.9 + i) * 26 + W) % W, y = H + 10 - ((animTime * sp + i * 47.3) % (H + 20));
+    const a = 0.35 + 0.45 * Math.abs(Math.sin(animTime * 3 + i));
+    ctx.fillStyle = (i % 3 ? 'rgba(255,150,40,' : 'rgba(255,220,120,') + a.toFixed(2) + ')'; ctx.beginPath(); ctx.arc(x, y, 1 + (i % 3) * 0.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  const heat = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 0.85); heat.addColorStop(0, 'rgba(255,70,10,0)'); heat.addColorStop(1, 'rgba(255,70,10,0.18)');
+  ctx.fillStyle = heat; ctx.fillRect(0, 0, W, H);
+}
+
+/* ---------- Zone introduction ---------- */
+// A short story card, shown before the first level of a new zone: tap or press Enter to turn each page.
+let zonePanels = null, zonePage = 0, zoneDone = null;
+function startZoneIntro(panels, done) {
+  zonePanels = panels; zonePage = 0; zoneDone = done;
+  state = 'zoneIntro';
+  document.getElementById('zoneScreen').classList.remove('hidden');
+  renderZonePage(false);
+}
+function renderZonePage(sound = true) {
+  const p = zonePanels[zonePage], last = zonePage === zonePanels.length - 1, scr = document.getElementById('zoneScreen');
+  document.getElementById('zoneArt').textContent = p.art;
+  document.getElementById('zoneTitle').textContent = p.title;
+  document.getElementById('zoneText').textContent = p.text;
+  document.getElementById('zoneNextBtn').textContent = last ? '🌋 Enter the Fiery Age' : 'Next ▶';
+  document.getElementById('zoneDots').textContent = zonePanels.map((_, i) => i === zonePage ? '●' : '○').join(' ');
+  scr.classList.toggle('shake', !!p.shake); scr.classList.toggle('fiery', !!p.fiery);
+  if (sound && p.shake) { noiseBurst(0.5, 0.2); tone(90, 0.7, { type: 'sawtooth', vol: 0.18, sweepTo: 35 }); tone(1800, 0.2, { type: 'square', vol: 0.08, sweepTo: 200 }); }
+  else if (sound && p.fiery) { tone(60, 1.2, { type: 'sawtooth', vol: 0.14, sweepTo: 38 }); noiseBurst(0.9, 0.08); }
+}
+function zoneNext() {
+  if (state !== 'zoneIntro') return;
+  if (zonePage < zonePanels.length - 1) { zonePage++; renderZonePage(); sfxClick(); return; }
+  document.getElementById('zoneScreen').classList.add('hidden');
+  const done = zoneDone; zoneDone = null;
+  if (done) done();
+}
+
+const GROUND_PAINTERS = { zoo: paintGroundZoo, field: paintGroundField, road: paintGroundRoad, mountain: paintGroundMountain, vader: paintGroundVader, space: paintGroundSpace, party: paintGroundParty, fiery: paintGroundFiery };
 const groundCache = {};
 
 function groundTheme() { return GROUND_PAINTERS[currentLevel.theme] ? currentLevel.theme : 'zoo'; }
@@ -5121,12 +5378,12 @@ function paintVaderGate(g, sealed) {
 
 const GATE_PAINTERS = {
   zoo: paintZooGate, road: paintRoadGate,
-  field: g => paintTrailGate(g, false), mountain: g => paintTrailGate(g, true), space: paintSpaceGate, party: paintPartyGate,
+  field: g => paintTrailGate(g, false), mountain: g => paintTrailGate(g, true), space: paintSpaceGate, party: paintPartyGate, fiery: paintTimeMachineGate,
 };
 // where each theme's sign board sits, so the label lands on it, and a matching, legible colour
 const GATE_LABEL = {
   zoo: { y: 33, color: '#3a2a05' }, road: { y: 25, color: '#fff' },
-  field: { y: 19, color: '#fff3d6' }, mountain: { y: 19, color: '#1a2f3a' }, space: { y: 74, color: '#dff6ff' }, party: { y: 74, color: '#fff6c8' },
+  field: { y: 19, color: '#fff3d6' }, mountain: { y: 19, color: '#1a2f3a' }, space: { y: 74, color: '#dff6ff' }, party: { y: 74, color: '#fff6c8' }, fiery: { y: 74, color: '#ffe2b0' },
 };
 
 function drawExitGate() {
@@ -5151,6 +5408,13 @@ function drawExitGate() {
   ctx.drawImage(cachedSprite(key, GATE_SPRITE_W, GATE_SPRITE_H, GATE_PAINTERS[theme] || paintZooGate),
     exitGate.x - GATE_PAD_X, -GATE_PAD_TOP, GATE_SPRITE_W, GATE_SPRITE_H);
   const lbl = GATE_LABEL[theme] || GATE_LABEL.zoo, cx = exitGate.x + exitGate.w / 2;
+  if (theme === 'fiery') {                                                           // the wrecked machine flickers and spits sparks
+    const fl = Math.sin(animTime * 17) > 0.2 ? 1 : 0.25, arc = (Math.sin(animTime * 9) + 1) / 2;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(160,220,255,' + (0.9 * fl).toFixed(2) + ')'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(cx - 40 + arc * 12, 32); ctx.lineTo(cx - 16, 26 + arc * 8); ctx.lineTo(cx + 4, 40 - arc * 6); ctx.lineTo(cx + 30, 30 + arc * 5); ctx.stroke();
+    for (let i = 0; i < 6; i++) { const u = (animTime * 1.6 + i / 6) % 1; ctx.fillStyle = 'rgba(255,200,90,' + (1 - u).toFixed(2) + ')'; ctx.fillRect(cx - 50 + i * 20 + Math.sin(i * 7) * 6, 30 + u * 36, 2, 2); }
+    ctx.restore();
+  }
   if (theme === 'space') {                                                           // the portal pulses
     const pu = 0.5 + 0.5 * Math.sin(animTime * 2.6), gl = ctx.createRadialGradient(cx, 30, 2, cx, 30, 80);
     gl.addColorStop(0, 'rgba(200,170,255,' + (0.35 + 0.3 * pu).toFixed(2) + ')'); gl.addColorStop(1, 'rgba(120,160,255,0)');
@@ -5365,13 +5629,14 @@ const FP_THEMES = {
   vader:    { sky: ['#06070a', '#1b1e27'], fog: [18, 20, 26] },
   space:    { sky: ['#02030c', '#150d2e'], fog: [12, 9, 30] },
   party:    { sky: ['#12072e', '#6a2478'], fog: [60, 24, 80] },
+  fiery:    { sky: ['#2a0a05', '#d0561a'], fog: [104, 38, 16] },
 };
 const FP_WALLS = {                                       // how tall each kind of obstacle stands, and its colour
   fence: { h: 24, c: '#a87b45' }, wall: { h: 56, c: '#7d7d7d' }, pillar: { h: 78, c: '#6a7787' },
   rock: { h: 34, c: '#8d8a82' }, hay: { h: 26, c: '#e0c35a' }, water: { h: 1.5, c: '#3f8fd0' },
-  waterfallCliff: { h: 110, c: '#7a7468' }, barrier: { h: 60, c: '#d94a3a' }, forcefield: { h: 70, c: '#4fb8ff' }, hull: { h: 42, c: '#5a6678' }, table: { h: 22, c: '#e8508a' }, speaker: { h: 56, c: '#1d1d26' },
+  waterfallCliff: { h: 110, c: '#7a7468' }, barrier: { h: 60, c: '#d94a3a' }, forcefield: { h: 70, c: '#4fb8ff' }, hull: { h: 42, c: '#5a6678' }, table: { h: 22, c: '#e8508a' }, lava: { h: 5, c: '#ff6a1a' }, speaker: { h: 56, c: '#1d1d26' },
 };
-const FP_BUSHES = { bush: { h: 28, c: '#3c8a3c' }, grass: { h: 24, c: '#7ab648' }, snow: { h: 18, c: '#e6eef4' }, nebula: { h: 34, c: '#8a5ae0' } };
+const FP_BUSHES = { bush: { h: 28, c: '#3c8a3c' }, grass: { h: 24, c: '#7ab648' }, snow: { h: 18, c: '#e6eef4' }, nebula: { h: 34, c: '#8a5ae0' }, fern: { h: 34, c: '#3f8a2c' } };
 const FP_LOOKS = { zookeeper: ['#3f8f5a', '#5b4630', '#7a5a2e'], pedestrian: ['#c94a3a', '#2f3f66', null], hiker: ['#d9762b', '#3f4a3a', '#2f5f2f'] };
 
 const fpRgbCache = {};
@@ -5471,6 +5736,11 @@ function fpTexture(kind, hex) {
       wrap(o => { g.fillStyle = c; g.beginPath(); g.ellipse(x + o, y, r, r * 0.8, rnd() * 3, 0, Math.PI * 2); g.fill(); });
     }
     g.fillStyle = 'rgba(0,0,0,0.22)'; for (let i = 0; i < 60; i++) g.fillRect(rnd() * 128, 30 + rnd() * 96, 2 + rnd() * 3, 1 + rnd() * 2);
+  } else if (kind === 'lava') {                                                              // molten rock with bright currents and dark crust
+    const lg = g.createLinearGradient(0, 0, 128, 128); lg.addColorStop(0, '#ffb02a'); lg.addColorStop(0.5, '#ff5a0a'); lg.addColorStop(1, '#d62e05');
+    g.fillStyle = lg; g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 40; i++) { const x = rnd() * 128, y = rnd() * 128, r = 6 + rnd() * 14; wrap(o => { const gr = g.createRadialGradient(x + o, y, 0, x + o, y, r); gr.addColorStop(0, 'rgba(255,235,130,0.7)'); gr.addColorStop(1, 'rgba(255,235,130,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x + o, y, r, 0, Math.PI * 2); g.fill(); }); }
+    g.fillStyle = 'rgba(40,12,4,0.55)'; for (let i = 0; i < 26; i++) g.fillRect(rnd() * 128, rnd() * 128, 4 + rnd() * 12, 2 + rnd() * 4);
   } else if (kind === 'nebula') {                                                            // drifting gas: soft translucent puffs and sparkles
     for (let i = 0; i < 90; i++) {
       const x = rnd() * 128, y = 8 + 118 * Math.sqrt(rnd()), r = 8 + rnd() * 16;
@@ -5522,7 +5792,7 @@ function fpTexture(kind, hex) {
   }
   return fpTexCache[key] = cv;
 }
-const FP_TEXTURED = { wall: 1, rock: 1, pillar: 1, hay: 1, barrier: 1, waterfallCliff: 1, forcefield: 1, hull: 1 };
+const FP_TEXTURED = { wall: 1, rock: 1, pillar: 1, hay: 1, barrier: 1, waterfallCliff: 1, forcefield: 1, hull: 1, lava: 1 };
 
 function fpDrawSlice(it, fog) {
   const r = it.r, s = FP_FOCAL / it.d, x = it.c * FP_COLW;
@@ -5931,11 +6201,16 @@ function fpBabySprite(view, fr) {
     }
   });
 }
-function fpBaby(p, f, face, moving, yaw, loose) {
+function fpBaby(p, f, face, moving, yaw, loose, hatHue) {
   const vw = fpView(face === undefined ? 0 : face, yaw, p.ang), t = animTime + (f.ph || 0), hop = moving ? Math.abs(Math.sin(t * 12)) * 1.4 : 0;
   fpSoftShadow(p, 7);
   const q = { sx: p.sx, by: p.by - hop * p.sv, s: p.s, sv: p.sv };
   fpBlit(q, fpBabySprite(vw.v, moving ? fpFrame(2.6, (f.ph || 0) / 6.3) : -1), vw.flip);
+  if (hatHue !== undefined) {                                                          // a party hat on the head, which is further forward in profile
+    const hx = vw.v === 'side' ? (vw.flip ? -7.2 : 7.2) : 0, hy = vw.v === 'side' ? 12.6 : vw.v === 'front' ? 13.8 : 14.4;
+    fpPoly(q, [[hx - 3.4, hy], [hx + 3.4, hy], [hx, hy + 8.6]], 'hsl(' + hatHue + ',90%,55%)');
+    fpLine(q, hx - 2.2, hy + 3, hx + 2.2, hy + 3, 0.8, 'rgba(255,255,255,0.8)'); fpOval(q, hx, hy + 9, 1.3, 1.3, '#ffe14d');
+  }
   if (loose) {                                                  // a loose one: a little heart floats above
     ctx.font = 'bold ' + Math.max(10, Math.min(28, 9 * p.s)) + 'px Segoe UI'; ctx.textAlign = 'center';
     ctx.fillStyle = lyreCalmT > 0 ? '#cfe8ff' : 'rgba(255,90,150,0.95)'; ctx.fillText(lyreCalmT > 0 ? '♪' : '♥', p.sx, p.by - (23 + Math.sin(t * 2) * 1.2) * p.sv);
@@ -5980,7 +6255,8 @@ function fpCarSprite(kind, color, view) {
   });
 }
 function fpCar(p, v, ex, ey, yaw) {
-  if (v.kind === 'asteroid') { fpAsteroid(p, v); return; }
+  if (v.kind === 'meteor') { fpMeteor(p, v); return; }
+  if (isRockKind(v.kind)) { fpAsteroid(p, v); return; }
   const vw = fpView(v.dir > 0 ? 0 : Math.PI, yaw, p.ang), a = Math.atan2(v.y + v.h / 2 - ey, v.x + v.w / 2 - ex);
   const wApp = Math.abs(v.w * Math.sin(a - (v.dir > 0 ? 0 : Math.PI))) + Math.abs(v.h * Math.cos(a - (v.dir > 0 ? 0 : Math.PI)));
   fpSoftShadow(p, v.w * 0.58);
@@ -6202,16 +6478,88 @@ function fpBolt(p, q, b) {                                  // a streak between 
   });
 }
 
-function fpHat(p, y, hue) {
-  fpPoly(p, [[-3.2, y], [3.2, y], [0, y + 9.5]], 'hsl(' + hue + ',90%,55%)'); fpOval(p, 0, y + 10, 1.3, 1.3, '#ffe14d');
-}
 function fpDancer(p, d, yaw) {                                                                       // a grown-up capybara at the party
   const q = { sx: p.sx, by: p.by, s: p.s * 1.6, sv: p.sv * 1.6, ang: p.ang, depth: p.depth }, t = animTime + d.ph;
-  fpBaby(q, { ph: d.ph }, -Math.PI / 2 + Math.sin(t * 2) * 0.9, true, yaw, false);
-  fpHat(q, 15 + Math.abs(Math.sin(t * 4)) * 1.2, d.hue);
+  fpBaby(q, { ph: d.ph }, -Math.PI / 2 + Math.sin(t * 2) * 0.9, true, yaw, false, d.hue);
 }
 function fpNote(p, height) { drawNote(p.sx + 14 * p.s, p.by - (height + Math.sin(animTime * 3) * 3) * p.sv, Math.max(14, Math.min(40, 18 * p.s)), 1); }
-const FP_NOTE_HEIGHT = { human: 50, dog: 30, cow: 40, reindeer: 62, alien: 54, trooper: 52 };
+const FP_NOTE_HEIGHT = { human: 50, dog: 30, cow: 40, reindeer: 62, alien: 54, trooper: 52, raptor: 42 };
+/* Raptors, meteors and the volcanoes on the horizon, in first person */
+function fpRaptorSprite(look, view, fr) {
+  return fpSprite('RP' + look + view + fr, 44, 40, g => {
+    const orange = look === 'orange', skin = orange ? '#d9742a' : '#6b9a3a', dark = orange ? '#7a3a10' : '#365a1c', belly = orange ? '#f2c98a' : '#d3e394', claw = '#e8e0cc';
+    const sw = fr < 0 ? 0 : Math.sin(fr / FP_FRAMES * Math.PI * 2);
+    if (view === 'side') {
+      const leg = (a, far) => {
+        const hx = 1, hy = 17, kx = hx + Math.sin(a) * 7 + 2, ky = hy - 6, fx = kx + Math.sin(a * 0.4) * 3 - 3 + Math.max(0, -Math.sin(a)) * 3, fy = 3 + Math.max(0, Math.sin(a)) * 4;
+        fpLimb(g, hx, hy, kx, ky, 4.2, far ? fpSh(dark, -0.2) : skin); fpLimb(g, kx, ky, fx, fy + 1, 3, far ? fpSh(dark, -0.2) : dark);
+        fpE(g, fx + 2, fy - 0.3, 3.6, 1.4, far ? fpSh(dark, -0.2) : dark, 0, FP_LINE); fpL(g, fx + 5, fy, fx + 7.4, fy - 0.2, 0.9, claw);
+      };
+      leg(-sw * 0.7, true);
+      fpP(g, [[-6, 20], [-20, 17], [-35, 14.4], [-20, 14], [-6, 15]], fpLg(g, 0, 21, 0, 13, [[0, skin], [1, dark]]), FP_LINE);
+      fpBody(g, 0, 19.5, 12.4, 6.6, skin);
+      fpE(g, 1, 17.4, 8, 2.8, belly);
+      g.strokeStyle = dark; g.lineWidth = 1.4; [-5, -1, 3, 7].forEach(x => { g.beginPath(); g.moveTo(x, 24.6); g.quadraticCurveTo(x + 1, 20, x - 0.4, 15.6); g.stroke(); });
+      leg(sw * 0.7, false);
+      fpLimb(g, 8, 18, 13, 15.4, 1.6, skin); fpL(g, 13, 15.4, 15.4, 14.6, 0.8, claw);
+      fpP(g, [[8, 22], [14, 31], [18.4, 30.4], [12.4, 20]], fpLg(g, 8, 0, 18, 0, [[0, skin], [1, dark]]), FP_LINE);
+      fpBody(g, 17.4, 31.8, 5.4, 3.9, skin);
+      fpP(g, [[19, 33.4], [28, 32.4], [28, 30], [19, 29.2]], skin, FP_LINE); fpE(g, 22, 29.6, 5.4, 1, '#5a0a0a', 0, null);
+      g.fillStyle = '#fff'; for (let i = 0; i < 4; i++) g.fillRect(21 + i * 1.6, 29.3, 0.7, 1.3);
+      fpE(g, 18.6, 33.4, 1.2, 1.2, '#ffd34d', 0, FP_LINE); fpE(g, 18.9, 33.4, 0.35, 0.8, '#111', 0, null);
+      return;
+    }
+    const front = view === 'front';
+    [-1, 1].forEach(sd => { const lift = Math.max(0, sd * sw) * 2.4; fpLimb(g, sd * 4.4, 17, sd * 5, 6 + lift, 4.4, skin); fpE(g, sd * 5, 2.6 + lift, 3.8, 1.8, dark, 0, FP_LINE); fpL(g, sd * 5 - 2, 1.4 + lift, sd * 5 - 2.4, 0.2 + lift, 0.8, claw); fpL(g, sd * 5 + 2, 1.4 + lift, sd * 5 + 2.4, 0.2 + lift, 0.8, claw); });
+    if (!front) { fpP(g, [[-6, 22], [6, 22], [3, 3], [-3, 3]], fpLg(g, 0, 22, 0, 3, [[0, skin], [1, dark]]), FP_LINE); g.strokeStyle = dark; g.lineWidth = 1.4; [8, 12, 16].forEach(y => { g.beginPath(); g.moveTo(-3.6, y); g.lineTo(3.6, y); g.stroke(); }); }
+    fpBody(g, 0, 21, front ? 7.2 : 8.6, front ? 9.4 : 8.2, skin);
+    if (front) {
+      fpE(g, 0, 19, 3.8, 7, belly);
+      [-1, 1].forEach(sd => { fpLimb(g, sd * 7.6, 25, sd * 10, 19.6, 1.8, skin); fpL(g, sd * 10, 19.6, sd * 11, 18.2, 0.8, claw); });
+      fpP(g, [[-4.4, 28], [-5.2, 34], [-2.4, 38.6], [2.4, 38.6], [5.2, 34], [4.4, 28]], fpLg(g, -5, 0, 5, 0, [[0, skin], [1, dark]]), FP_LINE);
+      fpP(g, [[-3.4, 32.8], [3.4, 32.8], [2.6, 29.6], [-2.6, 29.6]], '#5a0a0a'); g.fillStyle = '#fff'; for (let i = -2; i <= 2; i++) g.fillRect(i * 1.2 - 0.3, 31.4, 0.7, 1.4);
+      [-1, 1].forEach(sd => { fpE(g, sd * 3.5, 35.8, 1.4, 1.4, '#ffd34d', 0, FP_LINE); fpE(g, sd * 3.5, 35.8, 0.4, 1, '#111', 0, null); });
+      [-1, 1].forEach(sd => fpE(g, sd * 1.1, 33.4, 0.4, 0.4, '#111', 0, null));
+    } else {
+      g.strokeStyle = dark; g.lineWidth = 1.4; [-5, 0, 5].forEach(x => { g.beginPath(); g.moveTo(x, 26); g.lineTo(x * 0.7, 18); g.stroke(); });
+      fpBody(g, 0, 31, 4.2, 4.4, skin);
+    }
+  });
+}
+function fpRaptor(p, h, yaw) {
+  const vw = fpView(h.angle, yaw, p.ang), walking = h.wmode === 'walk' && !h.dead, look = h.look === 'orange' ? 'orange' : 'green';
+  fpSoftShadow(p, 13);
+  fpBlit(p, fpRaptorSprite(look, vw.v, walking ? fpFrame(2.2, (h.pts[0].x % 9) / 9) : -1), vw.flip);
+  fpHitFlash(p, h, 18, 14, 18);
+  if (h.alert) fpAlertMark(p, 42);
+}
+function fpMeteor(p, v) {                                                                             // a flaming rock: the asteroid, wrapped in fire
+  const lift = 5 + Math.sin(animTime * 1.3 + v.seed) * 1.4, cy = p.by - (lift + v.w * 0.5) * p.sv, r = v.w * 0.9 * p.s;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gl = ctx.createRadialGradient(p.sx, cy, 2, p.sx, cy, r);
+  gl.addColorStop(0, 'rgba(255,200,80,0.65)'); gl.addColorStop(1, 'rgba(255,80,10,0)');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(p.sx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  fpAsteroid(p, v);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) {                                                                       // licks of flame
+    const fl = (animTime * 5 + i * 0.37 + v.seed) % 1, ox = (i - 1) * v.w * 0.32 * p.s;
+    ctx.fillStyle = 'rgba(255,' + (120 + i * 40) + ',30,' + (0.55 * (1 - fl)).toFixed(2) + ')';
+    ctx.beginPath(); ctx.ellipse(p.sx + ox, cy - fl * v.w * 0.5 * p.sv, v.w * 0.18 * p.s, v.w * 0.3 * p.sv, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawFpVolcanoes(yaw) {                                                                       // volcano silhouettes with glowing tops, round the horizon
+  [0.7, 2.4, 3.9, 5.3].forEach((az, i) => {
+    const x = (((az - yaw) / (Math.PI * 2) % 1 + 1) % 1) * W * 2 - W * 0.5, wd = 150 + i * 30, ht = 70 + i * 14 + Math.sin(animTime * 0.4 + i) * 2;
+    ctx.fillStyle = '#1a0c0a'; ctx.beginPath(); ctx.moveTo(x - wd, FP_HORIZON); ctx.lineTo(x - 20, FP_HORIZON - ht); ctx.lineTo(x + 20, FP_HORIZON - ht); ctx.lineTo(x + wd, FP_HORIZON); ctx.closePath(); ctx.fill();
+    const gl = ctx.createRadialGradient(x, FP_HORIZON - ht, 2, x, FP_HORIZON - ht, 110);
+    gl.addColorStop(0, 'rgba(255,150,40,0.85)'); gl.addColorStop(0.35, 'rgba(255,70,10,0.4)'); gl.addColorStop(1, 'rgba(255,70,10,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gl; ctx.fillRect(x - 130, FP_HORIZON - ht - 130, 260, 200); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,120,30,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 6, FP_HORIZON - ht + 2); ctx.lineTo(x - 28, FP_HORIZON - 4); ctx.moveTo(x + 8, FP_HORIZON - ht + 2); ctx.lineTo(x + 34, FP_HORIZON - 4); ctx.stroke();
+  });
+}
+
 function fpHazard(p, h, yaw) {
   if (h.dead) { ctx.globalAlpha *= Math.max(0, 1 - h.deadT / DEFEAT_FADE); p.sv *= Math.max(0.15, 1 - h.deadT / 0.25); }
   else h.alert = canDetect(h);
@@ -6221,6 +6569,7 @@ function fpHazard(p, h, yaw) {
   else if (h.type === 'reindeer') fpReindeer(p, h, yaw);
   else if (h.type === 'alien') fpAlien(p, h, yaw);
   else if (h.type === 'trooper') fpTrooper(p, h, yaw);
+  else if (h.type === 'raptor') fpRaptor(p, h, yaw);
   if (isCalmed(h)) fpNote(p, FP_NOTE_HEIGHT[h.type] || 40);
 }
 function fpPickup(p, pk) {
@@ -6244,14 +6593,14 @@ function fpSprites(ex, ey, yaw, items) {
   followers.forEach(f => {
     const moving = Math.hypot(f.x - (f.fpx === undefined ? f.x : f.fpx), f.y - (f.fpy === undefined ? f.y : f.fpy)) > 0.2;
     f.fpx = f.x; f.fpy = f.y;
-    add(f.x, f.y, p => { fpBaby(p, f, f.face, moving, yaw); if (currentLevel.theme === 'party') fpHat(p, 15, (f.ph * 97) % 360); });
+    add(f.x, f.y, p => fpBaby(p, f, f.face, moving, yaw, false, currentLevel.theme === 'party' ? (f.ph * 97) % 360 : undefined));
   });
   hazards.forEach(h => { if (!(h.dead && h.deadT >= DEFEAT_FADE)) add(h.x + h.w / 2, h.y + h.h / 2, p => fpHazard(p, h, yaw)); });
   bolts.forEach(b => {
     const tail = fpProject(ex, ey, yaw, b.x - b.vx * 0.07, b.y - b.vy * 0.07);
     add(b.x, b.y, p => fpBolt(p, tail || p, b), 8);
   });
-  vehicles.forEach(v => { if (!v.dead) add(v.x + v.w / 2, v.y + v.h / 2, p => { fpCar(p, v, ex, ey, yaw); if (lyreCalmT > 0) fpNote(p, v.kind === 'asteroid' ? v.w : 34); }); });
+  vehicles.forEach(v => { if (!v.dead) add(v.x + v.w / 2, v.y + v.h / 2, p => { fpCar(p, v, ex, ey, yaw); if (lyreCalmT > 0) fpNote(p, isRockKind(v.kind) ? v.w : 34); }); });
   if (boss && !(boss.dead && boss.deadT > 1.4)) add(boss.x + boss.w / 2, boss.y + boss.h / 2, p => { fpVader(p, boss, yaw); if (lyreCalmT > 0 && !boss.dead) fpNote(p, 70); });
 }
 
@@ -6351,6 +6700,7 @@ function drawFirstPerson() {
   }
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   if (currentLevel.theme === 'party') drawFpFireworks(ex, ey, yaw);
+  if (currentLevel.theme === 'fiery') drawFpVolcanoes(yaw);
   fpDrawFloor(ex, ey, yaw, fog);
   const items = [];
   fpCastWalls(ex, ey, yaw, fpRects(), items);
@@ -6378,6 +6728,7 @@ try { showMinimap = localStorage.getItem('capybara_minimap') !== '0'; } catch (e
 const MM_W = 168, MM_H = Math.round(168 * H / W), MM_X = 14, MM_Y = H - MM_H - 14, MM_SX = MM_W / W, MM_SY = MM_H / H;
 
 const MM_STYLES = {
+  fiery:    { label: 'LAVA MAP',      shape: 'cut',    bg: '#1c0b06', frame: '#ff8a2a', ground: 0.6,  wash: 'rgba(60,14,4,0.3)',     wall: '#6a4a3a', fence: '#8a6a4a', water: '#ff6a1a', bush: '#6fc04a', exit: '#9fe8ff', hunter: '#ffb13a', seen: '#ff3b3b', cone: 'rgba(255,177,58,0.22)', coneSeen: 'rgba(255,50,50,0.5)', car: '#ff9a3a', baby: '#ff7aa8', pick: '#ffd34d', you: '#ffffff', youHide: '#a8f08a', fpWedge: 'rgba(255,200,120,0.35)' },
   party:    { label: 'PARTY MAP',     shape: 'round',  bg: '#2a0f3a', frame: '#ff5fa8', ground: 0.75, wash: 'rgba(40,10,60,0.2)',    wall: '#8a6a4a', fence: '#a8884a', water: '#4a90c8', bush: '#7dff7d', exit: '#ffd34d', hunter: '#ff7aa8', seen: '#ff3b3b', cone: 'rgba(255,120,200,0.2)', coneSeen: 'rgba(255,50,50,0.5)', car: '#ffd34d', baby: '#ff7aa8', pick: '#ffd34d', you: '#ffffff', youHide: '#7dff7d', fpWedge: 'rgba(255,200,240,0.35)' },
   space:    { label: 'STAR CHART',    shape: 'round',  bg: '#080818', frame: '#8a6aff', ground: 0.6,  wash: 'rgba(8,6,30,0.25)',    wall: '#4a5a78', fence: '#6a7a98', water: '#3a6aff', bush: '#a070ff', exit: '#9fe8ff', hunter: '#6fe86a', seen: '#ff3b3b', cone: 'rgba(111,232,106,0.2)', coneSeen: 'rgba(255,50,50,0.5)', car: '#c8b8a0', baby: '#ff7aa8', pick: '#ffd34d', you: '#ffffff', youHide: '#c0a0ff', fpWedge: 'rgba(160,130,255,0.35)' },
   zoo:      { label: 'ZOO MAP',       shape: 'round',  bg: '#efe3bf', frame: '#6b4a2a', ground: 0.8,  wash: 'rgba(255,240,200,0.3)', wall: '#7a5a3a', fence: '#9a6a30', water: '#4a90c8', bush: '#3f8f3f', exit: '#e0a800', hunter: '#c0392b', seen: '#ff2a2a', cone: 'rgba(192,57,43,0.24)', coneSeen: 'rgba(255,40,40,0.5)', car: '#d9762b', baby: '#e0457f', pick: '#e0a800', you: '#1d4ed8', youHide: '#2e8b3a', fpWedge: 'rgba(29,78,216,0.35)' },
@@ -6502,6 +6853,7 @@ function draw(seenNow) {
   if (VIEW_MODES[viewMode].fp) drawFirstPerson();
   else drawScene();
   if (currentLevel.theme === 'party') drawConfetti();
+  if (currentLevel.theme === 'fiery') drawEmbers();
   drawMinimap();
   drawViewBanner();
   drawBossBar();
@@ -7025,6 +7377,8 @@ document.getElementById('nameInput').addEventListener('keydown', e => {
 document.getElementById('startBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); showGiftScreen(); });
 document.getElementById('giftSwordBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); chooseGift('sword'); });
 document.getElementById('giftLyreBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); chooseGift('lyre'); });
+document.getElementById('zoneNextBtn').addEventListener('click', () => { ensureAudio(); zoneNext(); });
+document.getElementById('zoneSkipBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); zonePage = zonePanels.length - 1; zoneNext(); });
 document.getElementById('giftBackBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); closeGiftScreen(); });
 document.getElementById('continueBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); continueGame(); });
 document.getElementById('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); ensureAudio(); pauseGame(); document.getElementById('pauseBtn').blur(); });
