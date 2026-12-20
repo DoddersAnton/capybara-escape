@@ -282,9 +282,9 @@
     <div class="credit-line">Please play to start</div>
     <div class="rotate-hint">📱 Tip: turn your phone sideways for a bigger game</div>
     <div id="continueInfo" class="credit-line hidden"></div>
-    <p>Guide the capybara through six levels: sneak out of the <b>zoo</b>,
+    <p>Guide the capybara through seven levels: sneak out of the <b>zoo</b>,
     dash across a busy <b>road</b>, cross a quiet <b>field</b>, climb a
-    snowy <b>mountain</b>, duel <b>Darth Vader</b> for the escape pod, then dodge asteroids and alien patrols in <b>deep space</b>.
+    snowy <b>mountain</b>, duel <b>Darth Vader</b> for the escape pod, dodge asteroids and alien patrols in <b>deep space</b>, and finish at a <b>victory party</b>.
     Move with <b>WASD</b> or <b>Arrow Keys</b> — on a phone or tablet, use the
     on-screen controls at the bottom (you can hide them).
     Duck into bushes, tall grass or snowdrifts to hide — they
@@ -324,7 +324,7 @@
 
   <div id="leaderboardScreen" class="overlay hidden">
     <h1>🏆 Leaderboard</h1>
-    <p>Fastest escapes through all six levels.</p>
+    <p>Fastest escapes through all seven levels.</p>
     <div id="leaderboardBoard"></div>
     <div id="leaderboardNote" class="lb-note"></div>
     <button id="leaderboardBackBtn">Back</button>
@@ -381,10 +381,10 @@
 
   <div id="winScreen" class="overlay hidden">
     <h1>🎉 Freedom!</h1>
-    <p>You defeated Darth Vader, blasted off in the escape pod and slipped through the
-    asteroid field and the alien patrols into the warp gate — far from the
+    <p>You defeated Darth Vader, blasted off in the escape pod, slipped through the
+    asteroid field and the alien patrols and came out the other side — far from the
     zoo, the road, the field, the mountain, and every last person, reindeer,
-    Sith Lord and alien chasing you.
+    Sith Lord and alien chasing you. Then the capybaras threw a party.
     Total time: <span id="winTime">0</span> seconds.</p>
     <p id="winFriends"></p>
     <div id="scoreEntry">
@@ -918,7 +918,42 @@ const level6 = {
   exitGate: EXIT,
 };
 
-const levels = [level1, level2, level3, level4, level5, level6];
+/* ---------- Level 7: The Celebration ---------- */
+
+// The escape is over, so the capybaras throw a party. Nothing here is out to get you: a dance floor under a disco
+// ball, music, bunting and balloons, confetti and fireworks. Every baby capybara you rescued circles the floor in a
+// dance of its own, wearing a party hat, with a crowd of grown-up capybaras dancing beside them. Walk through the
+// balloon arch when you're ready to finish.
+const PARTY_FLOOR = { x: 330, y: 230, w: 300, h: 200, tile: 50, cx: 480, cy: 330 };
+const level7 = {
+  name: 'Level 7 — The Celebration',
+  tip: "You did it — the escape is over and the party has begun! Every baby capybara you rescued is dancing under the disco ball with the grown-ups, and there are fireworks and confetti overhead. Nothing here is out to get you. Twirl on the dance floor (E) if you like, then walk through the balloon arch to finish.",
+  theme: 'party',
+  difficulty: { speed: 1, vision: 1, fill: 1, decay: 0.6 },
+  exitLabel: 'THE END',
+  playerStart: {x:468, y:575},
+  obstacles: [
+    ...borderWalls(GATE_X, GATE_W, 'fence'),
+    {x:400, y:92, w:140, h:56, type:'table', cake:true},                                    // the cake
+    {x:90, y:150, w:100, h:48, type:'table'}, {x:770, y:150, w:100, h:48, type:'table'},
+    {x:130, y:520, w:100, h:48, type:'table'}, {x:730, y:520, w:100, h:48, type:'table'},
+    {x:60, y:300, w:34, h:70, type:'speaker'}, {x:866, y:300, w:34, h:70, type:'speaker'},
+  ],
+  bushes: [],
+  decor: [{x:50,y:70},{x:910,y:70},{x:50,y:600},{x:910,y:600}],
+  hazardDefs: [],
+  vehicleDefs: [],
+  pickups: [],
+  friends: [],
+  exitGate: EXIT,
+  dancers: [                                                                                  // the grown-ups
+    {x:425, y:300, ph:0.0, hue:330}, {x:535, y:300, ph:1.3, hue:50},  {x:425, y:366, ph:2.1, hue:190}, {x:535, y:366, ph:3.4, hue:120},
+    {x:262, y:330, ph:0.7, hue:280}, {x:700, y:330, ph:2.7, hue:20},  {x:240, y:470, ph:4.0, hue:200}, {x:720, y:470, ph:1.8, hue:310},
+    {x:300, y:175, ph:3.1, hue:90},  {x:660, y:200, ph:5.0, hue:260},
+  ],
+};
+
+const levels = [level1, level2, level3, level4, level5, level6, level7];
 
 /* ---------- Runtime state ---------- */
 
@@ -1172,6 +1207,7 @@ function loadLevel(idx, keepBoost = false) {
   resetLyreTimers();
   stretchT = 0; stretchCd = 0;
   bolts = [];
+  fireworks = []; partyFireT = 0.4;
   if (idx === 0 && startGift === 'sword') player.legendary = true;
   currentLevel = levels[idx];
   obstacles = currentLevel.obstacles;
@@ -2030,6 +2066,18 @@ function updateFollowers(dt) {
   // The babies stay in line behind you until you command them to attack (F, or the Attack button). Then each one
   // picks the nearest target near you — Vader, a person, a reindeer or a car, but never a dog or a cow — rings
   // around it and nips it. Retreat (R) sends them straight back to you and stops the attack.
+  if (currentLevel.theme === 'party') {                              // party time: the babies you rescued dance round the floor
+    followers.forEach((f, k) => {
+      const ang = animTime * 0.5 + k / followers.length * Math.PI * 2, r = 122 + (k % 2) * 28;
+      const tx = PARTY_FLOOR.cx + Math.cos(ang) * r, ty = PARTY_FLOOR.cy + Math.sin(ang) * r, e = Math.min(1, dt * 2.5);
+      f.swarming = false; f.target = null; f.joinT = 1;
+      f.x += (tx - f.x) * e; f.y += (ty - f.y) * e;
+      f.face += normAngle(ang + Math.PI / 2 - f.face) * 0.2;
+      f.sx = f.x; f.sy = f.y;
+    });
+    updateBabyCmdUI();
+    return;
+  }
   const attacking = babyMode === 'attack', targets = attacking ? babyTargets() : [], load = new Map();
   followers.forEach((f, k) => {
     if (attacking) {
@@ -2129,7 +2177,7 @@ function babyNip(f, tg, k) {
 // The two commands. Attack sends every baby after the nearest target; Retreat cancels that and zips them all straight
 // back into line behind you.
 function commandAttack() {
-  if (!followers.length || state !== 'playing') return;
+  if (!followers.length || state !== 'playing' || currentLevel.theme === 'party') return;
   if (babyMode !== 'attack') {
     babyMode = 'attack';
     const pc = center(player);
@@ -2154,7 +2202,7 @@ function commandRetreat() {
 }
 let lastBabyCmd = '';
 function updateBabyCmdUI() {
-  const show = state === 'playing' && followers.length > 0, key = show + babyMode;
+  const show = state === 'playing' && followers.length > 0 && currentLevel.theme !== 'party', key = show + babyMode;
   if (key === lastBabyCmd) return;
   lastBabyCmd = key;
   document.getElementById('babyCmd').classList.toggle('hidden', !show);
@@ -3190,6 +3238,8 @@ function drawObstacle(o) {
     ctx.restore();
     return;
   }
+  if (o.type === 'table') { drawTable(o); return; }
+  if (o.type === 'speaker') { drawSpeaker(o); return; }
   if (o.type === 'forcefield') { drawForcefield(o); return; }
   if (o.type === 'hull') { drawHull(o); return; }
   if (o.type === 'rock') { if (currentLevel.theme === 'space') drawAsteroidRock(o); else drawBoulder(o); return; }
@@ -4696,7 +4746,224 @@ function drawAlien(h) {
   }
 }
 
-const GROUND_PAINTERS = { zoo: paintGroundZoo, field: paintGroundField, road: paintGroundRoad, mountain: paintGroundMountain, vader: paintGroundVader, space: paintGroundSpace };
+/* ---------- The party: ground, gate, furniture, lights, confetti, fireworks and music ---------- */
+
+const PARTY_COLORS = ['#ff4d88', '#ffd34d', '#4dd0ff', '#7dff7d', '#b47dff', '#ff8a3d'];
+function partyPulse() { return Math.pow(Math.max(0, Math.sin(animTime * Math.PI * 4)), 3); }      // a kick every half second
+
+function paintGroundParty(g, rnd) {
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#1c0f3a'); bg.addColorStop(1, '#12304a');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 900; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(70,200,140,0.18)' : 'rgba(110,130,255,0.14)'; g.fillRect(rnd() * W, rnd() * H, 2, 4 + rnd() * 4); }
+  [[200, 160, '255,120,200'], [770, 210, '120,200,255'], [480, 540, '255,220,120'], [140, 480, '180,120,255']].forEach(([x, y, c]) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, 190); gr.addColorStop(0, 'rgba(' + c + ',0.2)'); gr.addColorStop(1, 'rgba(' + c + ',0)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  });
+  const f = PARTY_FLOOR;                                                                          // the dance floor
+  g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(f.x - 6, f.y - 2, f.w + 14, f.h + 14);
+  for (let r = 0; r < f.h / f.tile; r++) for (let c = 0; c < f.w / f.tile; c++) {
+    g.fillStyle = 'hsl(' + ((c * 50 + r * 70) % 360) + ',65%,38%)'; g.fillRect(f.x + c * f.tile, f.y + r * f.tile, f.tile, f.tile);
+    g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(f.x + c * f.tile, f.y + r * f.tile, f.tile, 3); g.fillRect(f.x + c * f.tile, f.y + r * f.tile, 3, f.tile);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(f.x + c * f.tile, f.y + (r + 1) * f.tile - 2, f.tile, 2); g.fillRect(f.x + (c + 1) * f.tile - 2, f.y + r * f.tile, 2, f.tile);
+  }
+  g.strokeStyle = '#ffd34d'; g.lineWidth = 3; g.strokeRect(f.x - 1.5, f.y - 1.5, f.w + 3, f.h + 3);
+  for (let i = 0; i < 170; i++) {                                                                 // confetti already on the ground
+    g.save(); g.translate(rnd() * W, rnd() * H); g.rotate(rnd() * 6.28);
+    g.fillStyle = PARTY_COLORS[Math.floor(rnd() * PARTY_COLORS.length)]; g.globalAlpha = 0.55 + rnd() * 0.4; g.fillRect(-3, -1.5, 6, 3); g.restore();
+  }
+}
+
+function paintPartyGate(g) {                                                                       // an arch of balloons
+  g.translate(GATE_PAD_X, GATE_PAD_TOP);
+  const w = GATE_W;
+  const balloon = (x, y, r, c) => {
+    const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.1);
+    gr.addColorStop(0, shadeColor(c, 0.45)); gr.addColorStop(0.5, c); gr.addColorStop(1, shadeColor(c, -0.4));
+    g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 0.88, r, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 0.8; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.4, r * 0.18, r * 0.3, -0.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = shadeColor(c, -0.35); g.beginPath(); g.moveTo(x - 2, y + r + 3); g.lineTo(x + 2, y + r + 3); g.lineTo(x, y + r - 1); g.fill();
+  };
+  g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 1.2;
+  for (let i = 0; i <= 15; i++) {
+    const a = Math.PI + i / 15 * Math.PI, x = w / 2 + Math.cos(a) * (w / 2 - 14), y = 44 + Math.sin(a) * 40;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (i % 2 ? 5 : -5), y + 22 + (i % 3) * 5); g.stroke();                // dangling ribbons
+    balloon(x, y, 11.5, PARTY_COLORS[i % PARTY_COLORS.length]);
+  }
+  [14, w - 14].forEach((x, k) => { for (let j = 0; j < 3; j++) balloon(x, 52 + j * 7, 10, PARTY_COLORS[(k * 2 + j + 1) % PARTY_COLORS.length]); });
+}
+
+function drawTable(o) {
+  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(o.x + 4, o.y + 6, o.w, o.h);
+  ctx.fillStyle = '#e8508a'; roundedRectPath(o.x, o.y, o.w, o.h, 8); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.32)'; for (let x = o.x + 8; x < o.x + o.w - 8; x += 16) ctx.fillRect(x, o.y + 3, 7, o.h - 6);
+  ctx.strokeStyle = '#8a2a55'; ctx.lineWidth = 2; roundedRectPath(o.x, o.y, o.w, o.h, 8); ctx.stroke();
+  const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+  if (o.cake) {
+    const r = o.h * 0.44;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(cx + 3, cy + 4, r + 3, r, 0, 0, Math.PI * 2); ctx.fill();
+    [[r, '#fff2f6'], [r * 0.82, '#ff9ac0'], [r * 0.6, '#7a4a2a'], [r * 0.4, '#ffd3e4']].forEach(([rr, c]) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.fill(); });
+    ctx.fillStyle = '#e0245e'; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r * 0.7, cy + Math.sin(a) * r * 0.7, 3, 0, Math.PI * 2); ctx.fill(); }
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2 + 0.3, x = cx + Math.cos(a) * r * 0.3, y = cy + Math.sin(a) * r * 0.3, fl = 1 + 0.4 * Math.sin(animTime * 12 + i * 2);
+      ctx.fillStyle = PARTY_COLORS[i]; ctx.fillRect(x - 1, y - 1, 2, 5);
+      ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.ellipse(x, y - 3.5, 1.6, 2.6 * fl, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    for (let i = 0; i < 6; i++) {
+      const x = o.x + 14 + i * ((o.w - 28) / 5), y = cy + (i % 2 ? 7 : -7);
+      ctx.fillStyle = i % 3 === 0 ? '#fff' : PARTY_COLORS[(i + Math.round(o.x)) % PARTY_COLORS.length]; ctx.beginPath(); ctx.arc(x, y, i % 3 === 0 ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 0.8; ctx.stroke();
+    }
+  }
+}
+function drawSpeaker(o) {
+  const pulse = partyPulse(), cx = o.x + o.w / 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(o.x + 3, o.y + 4, o.w, o.h);
+  ctx.fillStyle = '#17171f'; roundedRectPath(o.x, o.y, o.w, o.h, 4); ctx.fill();
+  ctx.strokeStyle = '#4a4a58'; ctx.lineWidth = 1.5; ctx.stroke();
+  [[o.y + 19, 6], [o.y + 49, 12]].forEach(([y, r], i) => {
+    const rr = r * (1 + 0.1 * pulse * (i + 1));
+    ctx.fillStyle = '#0a0a0e'; ctx.beginPath(); ctx.arc(cx, y, rr + 1.5, 0, Math.PI * 2); ctx.fill();
+    const gr = ctx.createRadialGradient(cx - 2, y - 2, 1, cx, y, rr); gr.addColorStop(0, '#6a6a7a'); gr.addColorStop(1, '#25252e');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, y, rr, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0c0c10'; ctx.beginPath(); ctx.arc(cx, y, rr * 0.35, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+// ---- lights, crowd, decorations ----
+function drawPartyFloor() {                                                                          // the floor tiles light up in time to the music
+  const f = PARTY_FLOOR, beat = partyPulse();
+  for (let r = 0; r < f.h / f.tile; r++) for (let c = 0; c < f.w / f.tile; c++) {
+    const hue = (c * 55 + r * 75 + animTime * 80) % 360;
+    ctx.fillStyle = 'hsla(' + hue.toFixed(0) + ',95%,60%,' + (0.14 + 0.24 * beat * ((c + r) % 2 ? 1 : 0.55)).toFixed(2) + ')';
+    ctx.fillRect(f.x + c * f.tile + 1, f.y + r * f.tile + 1, f.tile - 2, f.tile - 2);
+  }
+}
+function drawPartyHat(x, y, hue, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = 'hsl(' + hue + ',90%,55%)'; ctx.beginPath(); ctx.moveTo(-5, 4); ctx.lineTo(5, 4); ctx.lineTo(0, -10); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-3.4, 0); ctx.lineTo(3.4, 0); ctx.stroke();
+  ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(0, -10.5, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawPartyCrowd() {                                                                          // dancing grown-ups, and party hats on your babies
+  (currentLevel.dancers || []).forEach(d => {
+    const t = animTime + d.ph, hop = Math.abs(Math.sin(t * 4)) * 3.5, face = -Math.PI / 2 + Math.sin(t * 2) * 0.9;
+    ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1.5, 1.5);
+    drawBabyCapybara(0, 0, face, t, hop, Math.sin(t * 8) * 0.5, Math.sin(t * 8) * 2);
+    ctx.restore();
+    drawPartyHat(d.x, d.y - 21 - hop * 1.5, d.hue, 1.2);
+  });
+  followers.forEach((f, k) => drawPartyHat(f.x, f.y - 14 - Math.abs(Math.sin(animTime * 5 + f.ph)) * 2, (k * 47) % 360));
+}
+function drawPartyAbove() {                                                                          // light and decoration over everything on the ground
+  const f = PARTY_FLOOR, beat = partyPulse();
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 6; i++) {                                                                      // beams from the disco ball
+    const a = animTime * 0.6 + i * Math.PI / 3, hue = (i * 60 + animTime * 40) % 360;
+    ctx.fillStyle = 'hsla(' + hue.toFixed(0) + ',100%,60%,' + (0.09 + 0.07 * beat).toFixed(2) + ')';
+    ctx.beginPath(); ctx.moveTo(f.cx, f.cy); ctx.arc(f.cx, f.cy, 185, a - 0.11, a + 0.11); ctx.closePath(); ctx.fill();
+  }
+  [[0, 0, 1], [W, 0, -1]].forEach(([x, y, sd], i) => {                                               // sweeping spotlights
+    const a = Math.PI / 2 + sd * (0.35 + 0.35 * Math.sin(animTime * 0.9 + i * 2));
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 760, a - 0.07, a + 0.07); ctx.closePath(); ctx.fill();
+  });
+  ctx.restore();
+  for (let side = 0; side < 2; side++) {                                                             // bunting along the top and bottom
+    const y0 = side ? H - 26 : 26, dir = side ? -1 : 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.3; ctx.beginPath();
+    for (let x = 30; x <= W - 30; x += 4) { const y = y0 + dir * 12 * Math.sin(Math.PI * (x - 30) / (W - 60)); if (x === 30) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    ctx.stroke();
+    for (let x = 44, n = 0; x < W - 40; x += 26, n++) {
+      const y = y0 + dir * 12 * Math.sin(Math.PI * (x - 30) / (W - 60)), sw = Math.sin(animTime * 2 + n) * 1.5;
+      ctx.fillStyle = PARTY_COLORS[n % PARTY_COLORS.length]; ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.lineTo(x + sw, y + dir * 17); ctx.closePath(); ctx.fill();
+    }
+  }
+  obstacles.forEach(o => {                                                                           // balloons tied to the tables
+    if (o.type !== 'table') return;
+    for (let i = 0; i < 3; i++) {
+      const bx = o.x + o.w * (0.2 + 0.3 * i), by = o.y - 26 + Math.sin(animTime * 1.6 + o.x * 0.02 + i * 1.7) * 4, c = PARTY_COLORS[(i * 2 + Math.round(o.x / 40)) % PARTY_COLORS.length];
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bx, by + 10); ctx.lineTo(o.x + o.w * (0.3 + 0.2 * i), o.y + 6); ctx.stroke();
+      const gr = ctx.createRadialGradient(bx - 3, by - 4, 1, bx, by, 12); gr.addColorStop(0, shadeColor(c, 0.5)); gr.addColorStop(0.55, c); gr.addColorStop(1, shadeColor(c, -0.4));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(bx, by, 9, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(bx - 3, by - 4, 2, 3, -0.5, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  ctx.save();                                                                                        // the disco ball
+  const ball = ctx.createRadialGradient(f.cx - 5, f.cy - 5, 1, f.cx, f.cy, 17);
+  ball.addColorStop(0, '#ffffff'); ball.addColorStop(0.5, '#b8c0d0'); ball.addColorStop(1, '#4a5060');
+  ctx.fillStyle = ball; ctx.beginPath(); ctx.arc(f.cx, f.cy, 16 + beat * 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  for (let i = 0; i < 12; i++) { const a = i * 0.52 + animTime * 1.2, d = 3 + (i % 4) * 3.2; ctx.fillRect(f.cx + Math.cos(a) * d - 1, f.cy + Math.sin(a) * d - 1, 2, 2); }
+  ctx.restore();
+  drawFireworks();
+}
+
+// ---- fireworks ----
+let fireworks = [], partyFireT = 0.5, partyAcc = 0, partyStep = 0;
+function drawFireworks() {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  fireworks.forEach(fw => {
+    const u = fw.t / fw.life;
+    for (let k = 0; k < fw.n; k++) {
+      const a = fw.a0 + k / fw.n * Math.PI * 2, r = 80 * (1 - Math.pow(1 - u, 2)) * (1 + 0.28 * (k % 3));
+      ctx.fillStyle = 'hsla(' + ((fw.hue + (k % 3) * 28) % 360) + ',100%,66%,' + Math.pow(1 - u, 1.4).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(fw.x + Math.cos(a) * r, fw.y + Math.sin(a) * r + 38 * u * u, 2.4 * (1 - u) + 0.6, 0, Math.PI * 2); ctx.fill();
+    }
+    if (u < 0.12) { ctx.fillStyle = 'rgba(255,255,255,' + (0.5 * (1 - u / 0.12)).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(fw.x, fw.y, 26 * (u / 0.12), 0, Math.PI * 2); ctx.fill(); }
+  });
+  ctx.restore();
+}
+function drawFpFireworks(ex, ey, yaw) {                                                              // the same bursts, up in the sky
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  fireworks.forEach(fw => {
+    const p = fpProject(ex, ey, yaw, fw.x, fw.y);
+    if (!p) return;
+    const u = fw.t / fw.life, sy = FP_HORIZON - 40 - fw.z * 1.5, sc = Math.min(1.5, 330 / Math.max(120, p.depth));
+    for (let k = 0; k < fw.n; k++) {
+      const a = fw.a0 + k / fw.n * Math.PI * 2, r = 95 * sc * (1 - Math.pow(1 - u, 2)) * (1 + 0.28 * (k % 3));
+      ctx.fillStyle = 'hsla(' + ((fw.hue + (k % 3) * 28) % 360) + ',100%,66%,' + Math.pow(1 - u, 1.4).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(p.sx + Math.cos(a) * r, sy + Math.sin(a) * r + 30 * u * u, 3 * (1 - u) + 0.8, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  ctx.restore();
+}
+function drawConfetti() {                                                                            // paper falling past the whole screen
+  ctx.save();
+  for (let i = 0; i < 110; i++) {
+    const sp = 40 + (i * 37) % 70, x = (((i * 97.3) % W) + Math.sin(animTime * 1.3 + i) * 24 + W) % W, y = ((animTime * sp + i * 61.7) % (H + 20)) - 10;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(animTime * (1 + i % 5) + i); ctx.scale(1, Math.sin(animTime * 4 + i));
+    ctx.fillStyle = PARTY_COLORS[i % PARTY_COLORS.length]; ctx.fillRect(-3.5, -2, 7, 4); ctx.restore();
+  }
+  ctx.restore();
+}
+
+const PARTY_MELODY = [523, 0, 659, 784, 0, 880, 784, 659, 587, 0, 698, 880, 0, 988, 880, 698];
+function updateParty(dt) {
+  if (currentLevel.theme !== 'party') return;
+  fireworks.forEach(fw => { fw.t += dt; });
+  fireworks = fireworks.filter(fw => fw.t < fw.life);
+  partyFireT -= dt;
+  if (partyFireT <= 0) {
+    fireworks.push({ x: 90 + Math.random() * (W - 180), y: 90 + Math.random() * (H - 220), z: 50 + Math.random() * 110, t: 0, life: 1.6, hue: Math.random() * 360, n: 26, a0: Math.random() * 6 });
+    partyFireT = 0.6 + Math.random() * 1.1;
+    noiseBurst(0.25, 0.05); tone(180, 0.3, { type: 'sine', vol: 0.06, sweepTo: 60 });
+  }
+  partyAcc += dt;                                                                                     // a cheerful loop: kick, hats, a bouncing melody
+  while (partyAcc >= 0.25) {
+    partyAcc -= 0.25;
+    const i = partyStep++ % 16, f = PARTY_MELODY[i];
+    if (i % 2 === 0) tone(120, 0.16, { type: 'sine', vol: 0.15, sweepTo: 45 }); else noiseBurst(0.04, 0.04);
+    if (f) tone(f, 0.22, { type: 'triangle', vol: 0.055 });
+    if (i % 8 === 0) tone(f ? f / 4 : 131, 0.45, { type: 'sawtooth', vol: 0.025 });
+  }
+}
+
+const GROUND_PAINTERS = { zoo: paintGroundZoo, field: paintGroundField, road: paintGroundRoad, mountain: paintGroundMountain, vader: paintGroundVader, space: paintGroundSpace, party: paintGroundParty };
 const groundCache = {};
 
 function groundTheme() { return GROUND_PAINTERS[currentLevel.theme] ? currentLevel.theme : 'zoo'; }
@@ -4854,12 +5121,12 @@ function paintVaderGate(g, sealed) {
 
 const GATE_PAINTERS = {
   zoo: paintZooGate, road: paintRoadGate,
-  field: g => paintTrailGate(g, false), mountain: g => paintTrailGate(g, true), space: paintSpaceGate,
+  field: g => paintTrailGate(g, false), mountain: g => paintTrailGate(g, true), space: paintSpaceGate, party: paintPartyGate,
 };
 // where each theme's sign board sits, so the label lands on it, and a matching, legible colour
 const GATE_LABEL = {
   zoo: { y: 33, color: '#3a2a05' }, road: { y: 25, color: '#fff' },
-  field: { y: 19, color: '#fff3d6' }, mountain: { y: 19, color: '#1a2f3a' }, space: { y: 74, color: '#dff6ff' },
+  field: { y: 19, color: '#fff3d6' }, mountain: { y: 19, color: '#1a2f3a' }, space: { y: 74, color: '#dff6ff' }, party: { y: 74, color: '#fff6c8' },
 };
 
 function drawExitGate() {
@@ -5097,11 +5364,12 @@ const FP_THEMES = {
   mountain: { sky: ['#8da9cf', '#e8f0f8'], fog: [232, 240, 248] },
   vader:    { sky: ['#06070a', '#1b1e27'], fog: [18, 20, 26] },
   space:    { sky: ['#02030c', '#150d2e'], fog: [12, 9, 30] },
+  party:    { sky: ['#12072e', '#6a2478'], fog: [60, 24, 80] },
 };
 const FP_WALLS = {                                       // how tall each kind of obstacle stands, and its colour
   fence: { h: 24, c: '#a87b45' }, wall: { h: 56, c: '#7d7d7d' }, pillar: { h: 78, c: '#6a7787' },
   rock: { h: 34, c: '#8d8a82' }, hay: { h: 26, c: '#e0c35a' }, water: { h: 1.5, c: '#3f8fd0' },
-  waterfallCliff: { h: 110, c: '#7a7468' }, barrier: { h: 60, c: '#d94a3a' }, forcefield: { h: 70, c: '#4fb8ff' }, hull: { h: 42, c: '#5a6678' },
+  waterfallCliff: { h: 110, c: '#7a7468' }, barrier: { h: 60, c: '#d94a3a' }, forcefield: { h: 70, c: '#4fb8ff' }, hull: { h: 42, c: '#5a6678' }, table: { h: 22, c: '#e8508a' }, speaker: { h: 56, c: '#1d1d26' },
 };
 const FP_BUSHES = { bush: { h: 28, c: '#3c8a3c' }, grass: { h: 24, c: '#7ab648' }, snow: { h: 18, c: '#e6eef4' }, nebula: { h: 34, c: '#8a5ae0' } };
 const FP_LOOKS = { zookeeper: ['#3f8f5a', '#5b4630', '#7a5a2e'], pedestrian: ['#c94a3a', '#2f3f66', null], hiker: ['#d9762b', '#3f4a3a', '#2f5f2f'] };
@@ -5934,6 +6202,14 @@ function fpBolt(p, q, b) {                                  // a streak between 
   });
 }
 
+function fpHat(p, y, hue) {
+  fpPoly(p, [[-3.2, y], [3.2, y], [0, y + 9.5]], 'hsl(' + hue + ',90%,55%)'); fpOval(p, 0, y + 10, 1.3, 1.3, '#ffe14d');
+}
+function fpDancer(p, d, yaw) {                                                                       // a grown-up capybara at the party
+  const q = { sx: p.sx, by: p.by, s: p.s * 1.6, sv: p.sv * 1.6, ang: p.ang, depth: p.depth }, t = animTime + d.ph;
+  fpBaby(q, { ph: d.ph }, -Math.PI / 2 + Math.sin(t * 2) * 0.9, true, yaw, false);
+  fpHat(q, 15 + Math.abs(Math.sin(t * 4)) * 1.2, d.hue);
+}
 function fpNote(p, height) { drawNote(p.sx + 14 * p.s, p.by - (height + Math.sin(animTime * 3) * 3) * p.sv, Math.max(14, Math.min(40, 18 * p.s)), 1); }
 const FP_NOTE_HEIGHT = { human: 50, dog: 30, cow: 40, reindeer: 62, alien: 54, trooper: 52 };
 function fpHazard(p, h, yaw) {
@@ -5964,10 +6240,11 @@ function fpSprites(ex, ey, yaw, items) {
   decor.forEach(t => add(t.x, t.y, p => fpTree(p, t), 30));
   pickups.forEach(pk => { if (!pk.collected) add(pk.x + pk.w / 2, pk.y + pk.h / 2, p => fpPickup(p, pk)); });
   friends.forEach(f => add(f.x + f.w / 2, f.y + f.h / 2, p => fpBaby(p, f, f.face, f.moving, yaw, true)));
+  (currentLevel.dancers || []).forEach(d => add(d.x, d.y, p => fpDancer(p, d, yaw)));
   followers.forEach(f => {
     const moving = Math.hypot(f.x - (f.fpx === undefined ? f.x : f.fpx), f.y - (f.fpy === undefined ? f.y : f.fpy)) > 0.2;
     f.fpx = f.x; f.fpy = f.y;
-    add(f.x, f.y, p => fpBaby(p, f, f.face, moving, yaw));
+    add(f.x, f.y, p => { fpBaby(p, f, f.face, moving, yaw); if (currentLevel.theme === 'party') fpHat(p, 15, (f.ph * 97) % 360); });
   });
   hazards.forEach(h => { if (!(h.dead && h.deadT >= DEFEAT_FADE)) add(h.x + h.w / 2, h.y + h.h / 2, p => fpHazard(p, h, yaw)); });
   bolts.forEach(b => {
@@ -6065,7 +6342,7 @@ function drawFirstPerson() {
   const sky = ctx.createLinearGradient(0, 0, 0, FP_HORIZON);
   sky.addColorStop(0, th.sky[0]); sky.addColorStop(1, th.sky[1]);
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, FP_HORIZON + 1);
-  if (currentLevel.theme === 'space') {                                                      // a sky full of stars, turning as you do
+  if (currentLevel.theme === 'space' || currentLevel.theme === 'party') {                    // a sky full of stars, turning as you do
     for (let i = 0; i < 140; i++) {
       const a = ((i * 2654435761 % 4096) / 4096) * Math.PI * 2, y = ((i * 40503 % 1024) / 1024) * (FP_HORIZON - 6), tw = 0.5 + 0.5 * Math.sin(animTime * 2 + i);
       const x = (((a - yaw) / (Math.PI * 2) % 1 + 1) % 1) * W * 2 - W * 0.5;
@@ -6073,6 +6350,7 @@ function drawFirstPerson() {
     }
   }
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  if (currentLevel.theme === 'party') drawFpFireworks(ex, ey, yaw);
   fpDrawFloor(ex, ey, yaw, fog);
   const items = [];
   fpCastWalls(ex, ey, yaw, fpRects(), items);
@@ -6100,6 +6378,7 @@ try { showMinimap = localStorage.getItem('capybara_minimap') !== '0'; } catch (e
 const MM_W = 168, MM_H = Math.round(168 * H / W), MM_X = 14, MM_Y = H - MM_H - 14, MM_SX = MM_W / W, MM_SY = MM_H / H;
 
 const MM_STYLES = {
+  party:    { label: 'PARTY MAP',     shape: 'round',  bg: '#2a0f3a', frame: '#ff5fa8', ground: 0.75, wash: 'rgba(40,10,60,0.2)',    wall: '#8a6a4a', fence: '#a8884a', water: '#4a90c8', bush: '#7dff7d', exit: '#ffd34d', hunter: '#ff7aa8', seen: '#ff3b3b', cone: 'rgba(255,120,200,0.2)', coneSeen: 'rgba(255,50,50,0.5)', car: '#ffd34d', baby: '#ff7aa8', pick: '#ffd34d', you: '#ffffff', youHide: '#7dff7d', fpWedge: 'rgba(255,200,240,0.35)' },
   space:    { label: 'STAR CHART',    shape: 'round',  bg: '#080818', frame: '#8a6aff', ground: 0.6,  wash: 'rgba(8,6,30,0.25)',    wall: '#4a5a78', fence: '#6a7a98', water: '#3a6aff', bush: '#a070ff', exit: '#9fe8ff', hunter: '#6fe86a', seen: '#ff3b3b', cone: 'rgba(111,232,106,0.2)', coneSeen: 'rgba(255,50,50,0.5)', car: '#c8b8a0', baby: '#ff7aa8', pick: '#ffd34d', you: '#ffffff', youHide: '#c0a0ff', fpWedge: 'rgba(160,130,255,0.35)' },
   zoo:      { label: 'ZOO MAP',       shape: 'round',  bg: '#efe3bf', frame: '#6b4a2a', ground: 0.8,  wash: 'rgba(255,240,200,0.3)', wall: '#7a5a3a', fence: '#9a6a30', water: '#4a90c8', bush: '#3f8f3f', exit: '#e0a800', hunter: '#c0392b', seen: '#ff2a2a', cone: 'rgba(192,57,43,0.24)', coneSeen: 'rgba(255,40,40,0.5)', car: '#d9762b', baby: '#e0457f', pick: '#e0a800', you: '#1d4ed8', youHide: '#2e8b3a', fpWedge: 'rgba(29,78,216,0.35)' },
   road:     { label: 'ROAD GPS',      shape: 'square', bg: '#0f1318', frame: '#f2c318', ground: 0.3,  wash: 'rgba(10,14,20,0.35)',   wall: '#5d636d', fence: '#7a6a4a', water: '#2f6fb5', bush: '#2f9a55', exit: '#34e0a0', hunter: '#ff6a4a', seen: '#ff2a2a', cone: 'rgba(255,106,74,0.2)',  coneSeen: 'rgba(255,40,40,0.5)', car: '#ffd23a', baby: '#ff7aa8', pick: '#ffd34d', you: '#4fd1ff', youHide: '#7be37b', fpWedge: 'rgba(79,209,255,0.35)' },
@@ -6222,6 +6501,7 @@ function draw(seenNow) {
   ctx.clearRect(0, 0, W, H);
   if (VIEW_MODES[viewMode].fp) drawFirstPerson();
   else drawScene();
+  if (currentLevel.theme === 'party') drawConfetti();
   drawMinimap();
   drawViewBanner();
   drawBossBar();
@@ -6236,6 +6516,7 @@ function drawScene() {
   ctx.scale(cam.zoom, cam.zoom);
 
   drawGround();
+  if (currentLevel.theme === 'party') drawPartyFloor();
 
   drawExitGate();
   obstacles.forEach(drawObstacle);
@@ -6253,8 +6534,10 @@ function drawScene() {
   drawBolts();
   if (boss) { drawVaderTelegraph(boss); drawVader(boss); }
   if (boss && !boss.dead && lyreCalmT > 0) drawNote(boss.x + boss.w / 2 + 18, boss.y - 2 + Math.sin(animTime * 3) * 3, 22, 1);
+  if (currentLevel.theme === 'party') drawPartyCrowd();
   drawCapybara(player);
   if (lyreCalmT > 0) drawLyrePlaying();
+  if (currentLevel.theme === 'party') drawPartyAbove();
   drawFloaters();
   ctx.restore();
 }
@@ -6308,6 +6591,7 @@ function loop(now) {
     updatePlayer(dt);
     updateLyre(dt);
     updateStretch(dt);
+    updateParty(dt);
     updateHazards(dt);
     updateBoss(dt);
     updateEffects(dt);
